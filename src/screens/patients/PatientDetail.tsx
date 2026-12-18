@@ -244,7 +244,7 @@ export function PatientDetail() {
       )}
 
       {editing && <PatientForm patient={patient} onClose={() => setEditing(false)} />}
-      {atestado && <AtestadoSheet patientName={patient.name} onClose={() => setAtestado(false)} />}
+      {atestado && <AtestadoSheet patientName={patient.name} appointments={sortedAppts} onClose={() => setAtestado(false)} />}
       {deleting && (
         <ConfirmDialog
           title="Excluir paciente"

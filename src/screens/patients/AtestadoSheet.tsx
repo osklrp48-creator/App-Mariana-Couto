@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Sheet } from "../../components/Sheet";
+import { XIcon } from "../../components/icons";
 import { buildAtestadoPdf, type AtestadoParams } from "../../lib/atestado";
 import { shareOrDownloadPdf } from "../../lib/pdf";
-import { todayISO } from "../../lib/format";
+import { formatDateISOToBR, todayISO } from "../../lib/format";
+import type { Appointment } from "../../db/types";
 import { useToast } from "../../contexts/ToastContext";
 
 const CONDITIONS = [
@@ -21,12 +23,26 @@ const PRESET_ADAPTATIONS = [
   "Manter o local limpo e seco.",
 ];
 
+const checkStyle: React.CSSProperties = {
+  display: "flex",
+  gap: 10,
+  alignItems: "center",
+  fontSize: 14,
+  margin: "8px 0",
+  textTransform: "none",
+  letterSpacing: 0,
+  fontWeight: 400,
+  color: "var(--ink)",
+};
+
 interface Props {
   patientName: string;
+  /** Atendimentos da paciente (mais recentes primeiro). */
+  appointments: Appointment[];
   onClose: () => void;
 }
 
-export function AtestadoSheet({ patientName, onClose }: Props) {
+export function AtestadoSheet({ patientName, appointments, onClose }: Props) {
   const { show } = useToast();
   const [gender, setGender] = useState<"F" | "M">("F");
   const [placeKind, setPlaceKind] = useState<"" | "trabalha" | "estuda">("");
@@ -36,8 +52,12 @@ export function AtestadoSheet({ patientName, onClose }: Props) {
   const [selected, setSelected] = useState<boolean[]>(PRESET_ADAPTATIONS.map((_, i) => i === 0));
   const [extra, setExtra] = useState("");
   const [period, setPeriod] = useState("");
-  const [visitDate, setVisitDate] = useState("");
-  const [visitTime, setVisitTime] = useState("");
+  const visitable = appointments.filter((a) => a.status !== "Cancelado");
+  const [pickedIds, setPickedIds] = useState<string[]>(() => {
+    const latest = visitable.find((a) => a.status === "Concluído");
+    return latest ? [latest.id] : [];
+  });
+  const [manual, setManual] = useState<{ date: string; time: string }[]>([]);
   const [dateISO, setDateISO] = useState(todayISO());
   const [busy, setBusy] = useState(false);
 
@@ -59,7 +79,10 @@ export function AtestadoSheet({ patientName, onClose }: Props) {
         side: side || undefined,
         adaptations,
         period: period || undefined,
-        visit: visitDate ? { dateISO: visitDate, time: visitTime || undefined } : undefined,
+        visits: [
+          ...visitable.filter((a) => pickedIds.includes(a.id)).map((a) => ({ dateISO: a.date, time: a.time })),
+          ...manual.filter((m) => m.date).map((m) => ({ dateISO: m.date, time: m.time || undefined })),
+        ],
         dateISO,
       };
       const blob = buildAtestadoPdf(params);
@@ -147,11 +170,49 @@ export function AtestadoSheet({ patientName, onClose }: Props) {
         </div>
 
         <div className="field">
-          <label>Data e horário do atendimento (opcional)</label>
-          <div className="row" style={{ gap: 8 }}>
-            <input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
-            <input type="time" value={visitTime} onChange={(e) => setVisitTime(e.target.value)} disabled={!visitDate} />
-          </div>
+          <label>Atendimentos da paciente (opcional)</label>
+          {visitable.length > 0 && (
+            <div style={{ background: "var(--white)", border: "1.5px solid var(--line)", borderRadius: 10, padding: "6px 12px" }}>
+              {visitable.map((a) => (
+                <label key={a.id} style={checkStyle}>
+                  <input
+                    type="checkbox"
+                    checked={pickedIds.includes(a.id)}
+                    onChange={(e) =>
+                      setPickedIds((ids) => (e.target.checked ? [...ids, a.id] : ids.filter((x) => x !== a.id)))
+                    }
+                    style={{ width: 18, height: 18, flexShrink: 0 }}
+                  />
+                  <span>
+                    {formatDateISOToBR(a.date)} · {a.status === "Agendado" ? "Agendado" : "Concluído"}
+                  </span>
+                  <small style={{ marginLeft: "auto", color: "var(--ink-faint)" }}>{a.time}</small>
+                </label>
+              ))}
+            </div>
+          )}
+          {manual.map((m, i) => (
+            <div key={i} className="row" style={{ gap: 8 }}>
+              <input
+                type="date"
+                value={m.date}
+                aria-label="Data"
+                onChange={(e) => setManual((l) => l.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))}
+              />
+              <input
+                type="time"
+                value={m.time}
+                aria-label="Horário"
+                onChange={(e) => setManual((l) => l.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
+              />
+              <button type="button" className="icon-btn" aria-label="Remover" onClick={() => setManual((l) => l.filter((_, j) => j !== i))}>
+                <XIcon />
+              </button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost" onClick={() => setManual((l) => [...l, { date: "", time: "" }])}>
+            + Adicionar outra data
+          </button>
         </div>
 
         <div className="field">

@@ -13,8 +13,8 @@ export interface AtestadoParams {
   adaptations: string[];
   /** Ex.: "15 dias". Opcional. */
   period?: string;
-  /** Data/horário do atendimento (opcional). */
-  visit?: { dateISO: string; time?: string };
+  /** Atendimentos que constam no atestado (opcional). */
+  visits?: { dateISO: string; time?: string }[];
   /** YYYY-MM-DD */
   dateISO: string;
   city?: string;
@@ -89,10 +89,26 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
     { justify: true, gap: 4 }
   );
 
-  if (p.visit?.dateISO) {
-    const [vy, vm, vd] = p.visit.dateISO.split("-");
-    const when = `${vd}/${vm}/${vy}${p.visit.time ? `, às ${p.visit.time}` : ""}`;
-    paragraph(`${art} compareceu ao atendimento podológico em ${when}.`, { gap: 6 });
+  const visits = [...(p.visits ?? [])].sort((a, b) =>
+    (a.dateISO + (a.time ?? "")).localeCompare(b.dateISO + (b.time ?? ""))
+  );
+  const fmtVisit = (v: { dateISO: string; time?: string }) => {
+    const [vy, vm, vd] = v.dateISO.split("-");
+    return `${vd}/${vm}/${vy}${v.time ? `, às ${v.time}` : ""}`;
+  };
+  if (visits.length === 1) {
+    paragraph(`${art} compareceu ao atendimento podológico em ${fmtVisit(visits[0])}.`, { gap: 6 });
+  } else if (visits.length >= 2 && visits.length <= 4) {
+    const parts = visits.map(fmtVisit);
+    const last = parts.pop();
+    paragraph(`${art} compareceu aos atendimentos podológicos em ${parts.join("; ")}; e ${last}.`, { gap: 6 });
+  } else if (visits.length > 4) {
+    paragraph(`${art} compareceu aos atendimentos podológicos nas seguintes datas:`, { gap: 2 });
+    visits.forEach((v) => {
+      doc.text(`•  ${fmtVisit(v)}`, margin + 12, y);
+      y += lh;
+    });
+    y += 8;
   }
 
   const items = p.adaptations.map((a) => a.trim()).filter(Boolean);
