@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "../../components/PageHeader";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { PatientForm } from "./PatientForm";
+import { AtestadoSheet } from "./AtestadoSheet";
 import { cloudRepo } from "../../lib/cloudRepo";
 import { usePatients, useTreatments, useAppointments, useRevenues, useExpenses } from "../../lib/entityHooks";
 import { formatCurrency, formatDateISOToBR } from "../../lib/format";
@@ -22,6 +23,7 @@ export function PatientDetail() {
   const [tab, setTab] = useState<"prontuario" | "consultas" | "financeiro">("prontuario");
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [atestado, setAtestado] = useState(false);
 
   const { data: allPatients, loading: lp } = usePatients();
   const { data: allAppointments, loading: la } = useAppointments();
@@ -62,6 +64,9 @@ export function PatientDetail() {
         back
         action={
           <div className="row">
+            <button className="icon-btn" onClick={() => setAtestado(true)} aria-label="Gerar atestado">
+              <FileTextIcon />
+            </button>
             <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Editar">
               <EditIcon />
             </button>
@@ -239,6 +244,7 @@ export function PatientDetail() {
       )}
 
       {editing && <PatientForm patient={patient} onClose={() => setEditing(false)} />}
+      {atestado && <AtestadoSheet patientName={patient.name} onClose={() => setAtestado(false)} />}
       {deleting && (
         <ConfirmDialog
           title="Excluir paciente"

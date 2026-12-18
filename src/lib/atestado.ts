@@ -1,0 +1,147 @@
+import { jsPDF } from "jspdf";
+import logoUrl from "../assets/atestado-logo.png?inline";
+import assinaturaUrl from "../assets/atestado-assinatura.png?inline";
+
+export interface AtestadoParams {
+  patientName: string;
+  gender: "F" | "M";
+  /** Local de trabalho ou escola (opcional). */
+  place?: { kind: "trabalha" | "estuda"; name: string };
+  condition: string;
+  /** Ex.: "no pé direito". Opcional. */
+  side?: "direito" | "esquerdo" | "ambos";
+  adaptations: string[];
+  /** Ex.: "15 dias". Opcional. */
+  period?: string;
+  /** Data/horário do atendimento (opcional). */
+  visit?: { dateISO: string; time?: string };
+  /** YYYY-MM-DD */
+  dateISO: string;
+  city?: string;
+}
+
+const WINE = "#7A1F3D";
+const FOOTER = "#5C1230";
+const INK = "#1B1B1B";
+
+function longDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function sideText(side?: AtestadoParams["side"]): string {
+  if (side === "direito") return " no pé direito";
+  if (side === "esquerdo") return " no pé esquerdo";
+  if (side === "ambos") return " em ambos os pés";
+  return "";
+}
+
+export function buildAtestadoPdf(p: AtestadoParams): Blob {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const margin = 56;
+  const textW = W - margin * 2;
+  let y = 36;
+
+  // Logo
+  const logoW = 150;
+  const logoH = logoW * (370 / 700);
+  doc.addImage(logoUrl, "PNG", (W - logoW) / 2, y, logoW, logoH);
+  y += logoH + 34;
+
+  // Título
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(17);
+  doc.setTextColor(WINE);
+  doc.text("ATESTADO DE PODOLOGIA", W / 2, y, { align: "center" });
+  y += 40;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(12);
+  doc.setTextColor(INK);
+  const lh = 18;
+
+  const paragraph = (text: string, opts: { justify?: boolean; gap?: number } = {}) => {
+    const lines = doc.splitTextToSize(text, textW) as string[];
+    lines.forEach((line, i) => {
+      const last = i === lines.length - 1;
+      if (opts.justify && !last) doc.text(line, margin, y, { align: "justify", maxWidth: textW });
+      else doc.text(line, margin, y);
+      y += lh;
+    });
+    y += opts.gap ?? 10;
+  };
+
+  paragraph(`Assunto: Solicitação de Adequações Temporárias para ${p.patientName} em Tratamento de podologia`, { gap: 14 });
+  paragraph("Prezados(as) responsáveis,", { gap: 2 });
+
+  const art = p.gender === "M" ? "O paciente" : "A paciente";
+  const placeText = p.place?.name.trim()
+    ? p.place.kind === "estuda"
+      ? `, que estuda na escola ${p.place.name.trim()}`
+      : `, que trabalha na empresa ${p.place.name.trim()}`
+    : "";
+  const periodText = p.period?.trim() ? ` pelo período de ${p.period.trim()}` : "";
+  paragraph(
+    `${art} ${p.patientName}${placeText}, encontra-se em tratamento, ocasionado por ${p.condition.trim()}${sideText(p.side)}. ` +
+      `E por recomendação profissional, necessita das seguintes adaptações temporárias${periodText}:`,
+    { justify: true, gap: 4 }
+  );
+
+  if (p.visit?.dateISO) {
+    const [vy, vm, vd] = p.visit.dateISO.split("-");
+    const when = `${vd}/${vm}/${vy}${p.visit.time ? `, às ${p.visit.time}` : ""}`;
+    paragraph(`${art} compareceu ao atendimento podológico em ${when}.`, { gap: 6 });
+  }
+
+  const items = p.adaptations.map((a) => a.trim()).filter(Boolean);
+  items.forEach((item, i) => {
+    const prefix = `${i + 1}.`;
+    const lines = doc.splitTextToSize(item, textW - 28) as string[];
+    doc.text(prefix, margin + 8, y);
+    lines.forEach((line) => {
+      doc.text(line, margin + 28, y);
+      y += lh;
+    });
+  });
+  y += 12;
+
+  paragraph("Agradecemos pela compreensão e ficamos à disposição para fornecer maiores informações, se necessário.", {
+    justify: true,
+    gap: 18,
+  });
+
+  doc.setTextColor("#52625C");
+  doc.text(`${p.city ?? "Salvador"}, ${longDate(p.dateISO)}.`, margin, y);
+  y += 20;
+
+  // Assinatura — ancorada acima do rodapé
+  const footerH = 62;
+  const sigW = 250;
+  const sigH = sigW * (87 / 900);
+  const sigBlock = sigH + 44;
+  const sigY = Math.max(y + 10, H - footerH - 40 - sigBlock);
+  doc.addImage(assinaturaUrl, "PNG", (W - sigW) / 2, sigY, sigW, sigH);
+  doc.setTextColor(INK);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(12);
+  doc.text("Paula Mariana Couto Santos Silva", W / 2, sigY + sigH + 18, { align: "center" });
+  doc.setFont("helvetica", "bold");
+  doc.text("PODÓLOGA", W / 2, sigY + sigH + 35, { align: "center" });
+
+  // Rodapé
+  const fy = H - footerH - 14;
+  doc.setFillColor(FOOTER);
+  doc.rect(margin - 10, fy, W - (margin - 10) * 2, footerH, "F");
+  doc.setDrawColor("#FFFFFF");
+  doc.setLineWidth(1.2);
+  doc.line(W / 2, fy + 6, W / 2, fy + footerH - 6);
+  doc.setTextColor("#FFFFFF");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.text("WhatsApp  (71) 996005874", margin + 8, fy + footerH / 2 + 5);
+  doc.text("@marianacoutopodologa", W / 2 + 16, fy + footerH / 2 + 5);
+
+  return doc.output("blob");
+}
