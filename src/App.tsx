@@ -6,6 +6,7 @@ import { LockProvider, useLock } from "./contexts/LockContext";
 import { ToastProvider } from "./contexts/ToastContext";
 import { ensureSettings } from "./db/db";
 import { migrateLocalDataIfNeeded } from "./lib/localMigration";
+import { getPermissionState, setupBackgroundChecks } from "./lib/notifications";
 import { AuthGate } from "./screens/auth/AuthGate";
 import { PinLock } from "./screens/pin/PinLock";
 import { PinSetup } from "./screens/pin/PinSetup";
@@ -35,6 +36,11 @@ function Gate() {
     }
     setMigrating(true);
     migrateLocalDataIfNeeded().finally(() => setMigrating(false));
+  }, [session?.user.id]);
+
+  // Ao abrir o app já com permissão concedida: religa o verificador e garante o registro do push.
+  useEffect(() => {
+    if (session && getPermissionState() === "granted") void setupBackgroundChecks();
   }, [session?.user.id]);
 
   if (authLoading) return null;

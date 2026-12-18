@@ -53,23 +53,16 @@ npm run build     # build de produção em dist/
 npm run preview   # serve o build de produção
 ```
 
-## Notificações em segundo plano — limitações importantes
+## Notificações (push de verdade, com o app fechado)
 
-O app tenta lembrar cada consulta agendada **1 hora** e **30 minutos** antes do
-horário, mesmo em segundo plano. Como não há servidor de Web Push, a entrega
-em segundo plano é **melhor esforço**, não garantida:
+O app avisa cada consulta agendada **1 hora** e **30 minutos** antes. Há dois caminhos:
 
-- **Com o app aberto** (mesmo em outra aba/minimizado, mas processo do
-  navegador vivo): confiável — um verificador roda a cada minuto e sincroniza
-  o "já notificado" com a nuvem, para não repetir o aviso em outro aparelho.
-- **Android/Chrome, app instalado**: usa `periodicSync` quando o navegador
-  concede a permissão (depende de engajamento de uso; o Chrome decide o
-  intervalo real).
-- **iOS/Safari**: não há suporte a notificações em segundo plano para PWAs
-  sem servidor push — os lembretes só chegam com o app aberto ou
-  recentemente em uso.
-
-Isso está documentado também dentro do app, na tela Configurações.
+- **Push do servidor (principal):** uma Edge Function do Supabase roda a cada
+  minuto e envia o aviso por Web Push. Funciona com o app fechado e a tela
+  bloqueada, inclusive no iPhone (iOS 16.4+, app instalado na Tela de Início).
+  Instalação passo a passo em [`supabase/PUSH.md`](supabase/PUSH.md).
+- **Verificador local (reserva):** com o app aberto, um verificador roda a cada
+  minuto. Sem o push do servidor configurado, é só ele que funciona.
 
 ## PIN de acesso
 

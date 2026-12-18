@@ -1,5 +1,6 @@
 import { cloudRepo } from "./cloudRepo";
 import { checkAppointmentsAndNotify } from "./notificationCheck";
+import { ensurePushSubscription } from "./push";
 
 let foregroundTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -78,6 +79,8 @@ export async function setupBackgroundChecks(): Promise<void> {
   }
 
   startForegroundLoop();
+  // Push do servidor: entrega o aviso mesmo com o app fechado (inclusive iPhone).
+  void ensurePushSubscription();
 }
 
 /**

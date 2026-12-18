@@ -52,6 +52,25 @@ self.addEventListener("message", (event) => {
   }
 });
 
+// Push enviado pelo servidor (Edge Function send-reminders). Funciona com o app fechado.
+self.addEventListener("push", (event) => {
+  let data: { title?: string; body?: string; tag?: string; appointmentId?: string } = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "Lembrete de consulta", body: event.data?.text() };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title ?? "Lembrete de consulta", {
+      body: data.body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag,
+      data: { appointmentId: data.appointmentId },
+    })
+  );
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(

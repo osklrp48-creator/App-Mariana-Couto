@@ -132,10 +132,9 @@ export function Settings() {
             )}
           </div>
           <p style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 10 }}>
-            Avisamos 1 hora e 30 minutos antes de cada consulta agendada. Em segundo plano, a
-            confiabilidade depende do sistema: no Android o app tenta se manter ativo via
-            sincronização periódica (melhor esforço); no iPhone (Safari), notificações de apps
-            instalados só chegam enquanto o app está aberto ou recentemente em uso.
+            Avisamos 1 hora e 30 minutos antes de cada consulta agendada, mesmo com o app fechado.
+            No iPhone, isso exige o app instalado na Tela de Início (Compartilhar &gt; Adicionar à Tela de
+            Início) e as notificações permitidas.
           </p>
         </div>
       </div>
