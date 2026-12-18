@@ -1,6 +1,7 @@
 import { Sheet } from "./Sheet";
 import type { Appointment, Patient } from "../db/types";
-import { buildRouteOptions, buildWhatsAppTemplates, whatsappUrl } from "../lib/contact";
+import { buildRouteOptions, buildWhatsAppTemplates, geocodeAddress, uberUrl, whatsappUrl } from "../lib/contact";
+import { useState } from "react";
 import { useToast } from "../contexts/ToastContext";
 import { BellIcon, CalendarIcon, CarIcon, CheckIcon, RouteIcon, WhatsAppIcon } from "./icons";
 
@@ -56,6 +57,7 @@ export function WhatsAppSheet({
 
 export function RouteSheet({ patient, onClose }: { patient: Patient; onClose: () => void }) {
   const { show } = useToast();
+  const [busy, setBusy] = useState(false);
   if (!patient.address.trim()) {
     return (
       <Sheet title="Abrir rota" onClose={onClose}>
@@ -64,30 +66,42 @@ export function RouteSheet({ patient, onClose }: { patient: Patient; onClose: ()
     );
   }
   const options = buildRouteOptions(patient.address, patient.name);
-  const go = async (o: (typeof options)[number]) => {
-    if (o.copyAddress) {
-      try {
-        await navigator.clipboard.writeText(patient.address);
-        show("Endereço copiado. Cole no 99.");
-      } catch {
-        show("Não consegui copiar o endereço.", "error");
-      }
+  const copy = async (msg: string) => {
+    try {
+      await navigator.clipboard.writeText(patient.address);
+      show(msg);
+    } catch {
+      /* sem permissão de área de transferência: segue sem copiar */
     }
-    window.open(o.url, "_blank", "noopener");
+  };
+  const go = async (o: (typeof options)[number]) => {
+    if (busy) return;
+    let url = o.url;
+    if (o.id === "uber") {
+      setBusy(true);
+      const coords = await geocodeAddress(patient.address);
+      url = uberUrl(patient.address, patient.name, coords);
+      await copy(coords ? "Endereço copiado também, por garantia." : "Endereço copiado. Se não vier no Uber, cole em Para onde?");
+      setBusy(false);
+    } else if (o.copyAddress) {
+      await copy("Endereço copiado. Cole no 99.");
+    }
     onClose();
+    // location.href evita o bloqueio de pop-up do iPhone depois de uma espera
+    window.location.href = url;
   };
   return (
     <Sheet title="Abrir rota" onClose={onClose}>
       <p style={{ fontSize: 13, color: "var(--ink-soft)", marginBottom: 12 }}>{patient.address}</p>
       <div className="stack" style={{ gap: 10 }}>
         {options.map((o, i) => (
-          <button key={o.id} className={`opt-btn ${i === 0 ? "primary" : ""}`} onClick={() => go(o)}>
+          <button key={o.id} className={`opt-btn ${i === 0 ? "primary" : ""}`} disabled={busy} onClick={() => go(o)}>
             <span className="ico">
               <CarIcon />
             </span>
             <span>
               <span className="tt">{o.name}</span>
-              <span className="sub">{o.sub}</span>
+              <span className="sub">{busy && o.id === "uber" ? "Localizando o endereço…" : o.sub}</span>
             </span>
           </button>
         ))}

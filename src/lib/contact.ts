@@ -97,7 +97,7 @@ export function buildRouteOptions(address: string, patientName: string): RouteOp
       id: "uber",
       name: "Uber",
       sub: "Abre o app com o destino preenchido",
-      url: `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=${q}&dropoff[nickname]=${encodeURIComponent(patientName)}`,
+      url: uberUrl(address, patientName),
     },
     {
       id: "99",
@@ -109,4 +109,39 @@ export function buildRouteOptions(address: string, patientName: string): RouteOp
     { id: "maps", name: "Mapas", sub: "Rota de carro ou moto", url: `https://maps.apple.com/?daddr=${q}&dirflg=d` },
     { id: "waze", name: "Waze", sub: "Rota com trânsito em tempo real", url: `https://waze.com/ul?q=${q}&navigate=yes` },
   ];
+}
+
+/**
+ * Converte o endereço em latitude/longitude (OpenStreetMap/Nominatim).
+ * Tenta o endereço completo e, se não achar, versões mais curtas
+ * (complemento como "Torre 01, Ap 1304" costuma atrapalhar). Falha em silêncio.
+ */
+export async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+  const parts = address.split(",").map((x) => x.trim()).filter(Boolean);
+  const attempts = [...new Set([address, parts.slice(0, 3).join(", "), parts.slice(0, 2).join(", ")])].filter(Boolean);
+  for (const q of attempts) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`,
+        { signal: ctrl.signal, headers: { "Accept-Language": "pt-BR" } },
+      );
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const data = (await res.json()) as { lat: string; lon: string }[];
+      if (data[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    } catch {
+      /* tenta a próxima versão */
+    }
+  }
+  return null;
+}
+
+export function uberUrl(address: string, patientName: string, coords?: { lat: number; lng: number } | null): string {
+  const base = "https://m.uber.com/ul/?action=setPickup&pickup=my_location";
+  const name = `&dropoff[nickname]=${encodeURIComponent(patientName)}`;
+  const addr = `&dropoff[formatted_address]=${encodeURIComponent(address)}`;
+  const geo = coords ? `&dropoff[latitude]=${coords.lat}&dropoff[longitude]=${coords.lng}` : "";
+  return base + geo + addr + name;
 }
