@@ -127,7 +127,7 @@ export function AtestadoSheet({ patientName, onClose }: Props) {
         <div className="field">
           <label>Adaptações recomendadas *</label>
           {PRESET_ADAPTATIONS.map((text, i) => (
-            <label key={text} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13.5, margin: "6px 0" }}>
+            <label key={text} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 14, margin: "6px 0", textTransform: "none", letterSpacing: 0, fontWeight: 400, color: "var(--ink)" }}>
               <input
                 type="checkbox"
                 checked={selected[i]}
