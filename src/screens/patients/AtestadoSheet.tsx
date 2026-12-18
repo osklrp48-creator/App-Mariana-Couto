@@ -39,10 +39,12 @@ interface Props {
   patientName: string;
   /** Atendimentos da paciente (mais recentes primeiro). */
   appointments: Appointment[];
+  /** Visita já marcada ao abrir (ex.: pelo cartão da Agenda). */
+  preselectId?: string;
   onClose: () => void;
 }
 
-export function AtestadoSheet({ patientName, appointments, onClose }: Props) {
+export function AtestadoSheet({ patientName, appointments, preselectId, onClose }: Props) {
   const { show } = useToast();
   const [gender, setGender] = useState<"F" | "M">("F");
   const [placeKind, setPlaceKind] = useState<"" | "trabalha" | "estuda">("");
@@ -54,6 +56,7 @@ export function AtestadoSheet({ patientName, appointments, onClose }: Props) {
   const [period, setPeriod] = useState("");
   const visitable = appointments.filter((a) => a.status !== "Cancelado");
   const [pickedIds, setPickedIds] = useState<string[]>(() => {
+    if (preselectId && visitable.some((a) => a.id === preselectId)) return [preselectId];
     const latest = visitable.find((a) => a.status === "Concluído");
     return latest ? [latest.id] : [];
   });

@@ -4,8 +4,8 @@ import { ensureSettings, uid } from "../../db/db";
 import type { Appointment, AppointmentStatus } from "../../db/types";
 import { TIME_SLOTS } from "../../db/types";
 import { cloudRepo } from "../../lib/cloudRepo";
-import { usePatients, useTreatments } from "../../lib/entityHooks";
-import { todayISO } from "../../lib/format";
+import { usePatients, useTreatments, useRevenues } from "../../lib/entityHooks";
+import { formatCurrency, todayISO } from "../../lib/format";
 import { maybeCreateAutoExpense, resetNotificationFlags } from "../../lib/businessLogic";
 import { useToast } from "../../contexts/ToastContext";
 
@@ -19,6 +19,7 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
   const { show } = useToast();
   const { data: patientsRaw, loading: lp } = usePatients();
   const { data: treatmentsRaw, loading: lt } = useTreatments();
+  const { data: revenues } = useRevenues();
 
   const [patientId, setPatientId] = useState(appointment?.patientId ?? "");
   const [date, setDate] = useState(appointment?.date ?? defaultDate ?? todayISO());
@@ -26,6 +27,10 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
   const [treatmentId, setTreatmentId] = useState(appointment?.treatmentId ?? "");
   const [status, setStatus] = useState<AppointmentStatus>(appointment?.status ?? "Agendado");
   const [notes, setNotes] = useState(appointment?.notes ?? "");
+  const [priceText, setPriceText] = useState(
+    appointment?.price != null ? String(appointment.price).replace(".", ",") : ""
+  );
+  const [priceTouched, setPriceTouched] = useState(appointment?.price != null);
   const [saving, setSaving] = useState(false);
 
   if (lp || lt) return null;
@@ -37,6 +42,23 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
     appointment && !TIME_SLOTS.includes(appointment.time)
       ? [appointment.time, ...TIME_SLOTS]
       : TIME_SLOTS;
+
+  // Sugere o último valor cobrado neste tratamento (se ela ainda não digitou nenhum).
+  const lastValueFor = (tid: string): string => {
+    const last = revenues
+      .filter((r) => r.treatmentId === tid && r.value > 0)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    return last ? String(last.value).replace(".", ",") : "";
+  };
+  const onTreatmentChange = (tid: string) => {
+    setTreatmentId(tid);
+    if (!priceTouched && tid) setPriceText(lastValueFor(tid));
+  };
+
+  const parsePrice = (): number | null => {
+    const n = parseFloat(priceText.replace(/\./g, "").replace(",", "."));
+    return Number.isNaN(n) || n < 0 ? null : n;
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +75,7 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
           time,
           status,
           notes,
+          price: parsePrice(),
           updatedAt: now,
         });
         if (timeChanged) await resetNotificationFlags(appointment.id);
@@ -69,6 +92,7 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
           createdAt: now,
           updatedAt: now,
           revenueId: null,
+          price: parsePrice(),
           notified60: false,
           notified30: false,
         };
@@ -118,7 +142,7 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
 
         <div className="field">
           <label>Tratamento *</label>
-          <select value={treatmentId} onChange={(e) => setTreatmentId(e.target.value)} required>
+          <select value={treatmentId} onChange={(e) => onTreatmentChange(e.target.value)} required>
             <option value="">Selecione...</option>
             {treatments.map((t) => (
               <option key={t.id} value={t.id}>
@@ -128,6 +152,23 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
           </select>
           {treatments.length === 0 && <p className="hint">Cadastre um tratamento primeiro.</p>}
         </div>
+
+        {appointment?.status !== "Concluído" && (
+          <div className="field">
+            <label>Valor a cobrar (R$)</label>
+            <input
+              value={priceText}
+              onChange={(e) => {
+                setPriceText(e.target.value);
+                setPriceTouched(true);
+              }}
+              inputMode="decimal"
+              placeholder="0,00"
+              style={{ fontSize: 20, fontWeight: 700, color: "var(--green)" }}
+            />
+            <p className="hint">Sugerido pelo último valor deste tratamento. Pode alterar agora ou depois, em Editar.</p>
+          </div>
+        )}
 
         {appointment?.status === "Concluído" ? (
           <div className="field">
@@ -151,7 +192,7 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
         </div>
 
         <button className="btn btn-primary btn-block" type="submit" disabled={saving}>
-          {saving ? "Salvando..." : appointment ? "Salvar alterações" : "Confirmar agendamento"}
+          {saving ? "Salvando..." : appointment ? "Salvar alterações" : parsePrice() ? `Confirmar agendamento · ${formatCurrency(parsePrice() as number)}` : "Confirmar agendamento"}
         </button>
       </form>
     </Sheet>

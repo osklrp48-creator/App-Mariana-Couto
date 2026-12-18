@@ -54,6 +54,7 @@ export function Agenda() {
       expenseCount={expenseCountByAppointment.get(a.id) ?? 0}
       extraCount={extraCountByAppointment.get(a.id) ?? 0}
       showDate={showDate}
+      patientAppointments={appointments.filter((x) => x.patientId === a.patientId)}
       onEdit={() => setEditing(a)}
       onExpense={() => setExpenseFor(a)}
     />

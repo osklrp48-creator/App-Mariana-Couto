@@ -33,6 +33,8 @@ export interface Appointment {
   createdAt: string;
   updatedAt: string;
   revenueId: string | null;
+  /** Valor combinado/cobrado, definido no agendamento (opcional, pode ser editado). */
+  price?: number | null;
   notified60: boolean;
   notified30: boolean;
 }

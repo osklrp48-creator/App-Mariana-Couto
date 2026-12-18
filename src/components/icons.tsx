@@ -204,3 +204,15 @@ export const EyeOffIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M2 2l20 20" />
   </svg>
 );
+
+export const WhatsAppIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="20" height="20" {...p}>
+    <path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z" />
+  </svg>
+);
+
+export const RouteIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="20" height="20" {...p}>
+    <path d="M3 11l18-8-8 18-2-8-8-2z" />
+  </svg>
+);

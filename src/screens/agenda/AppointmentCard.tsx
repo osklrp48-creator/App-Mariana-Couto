@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { cloudRepo } from "../../lib/cloudRepo";
 import type { Appointment, Patient, Revenue, Treatment } from "../../db/types";
-import { formatCurrency, formatDateISOToBR } from "../../lib/format";
+import { formatCurrency, formatDateISOToBR, todayISO } from "../../lib/format";
 import { CANNOT_COMPLETE_REASON, canCompleteAppointment } from "../../lib/businessLogic";
-import { CheckIcon, EditIcon, TagIcon, TrashIcon } from "../../components/icons";
+import { CheckIcon, EditIcon, FileTextIcon, TagIcon, TrashIcon } from "../../components/icons";
 import { useToast } from "../../contexts/ToastContext";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { PaymentSheet } from "./PaymentSheet";
 import { DiscountSheet } from "./DiscountSheet";
 import { CompleteAppointmentSheet } from "./CompleteAppointmentSheet";
 import { ExtraListSheet } from "./ExtraListSheet";
+import { ContactRow } from "../../components/ContactRow";
+import { AtestadoSheet } from "../patients/AtestadoSheet";
+import { useMoneyVisibility } from "../../lib/moneyVisibility";
 
 const STATUS_PILL: Record<string, string> = {
   Agendado: "pill-blue",
@@ -25,6 +28,8 @@ interface AppointmentCardProps {
   expenseCount: number;
   extraCount: number;
   showDate?: boolean;
+  /** Todos os atendimentos da paciente (para o atestado). */
+  patientAppointments?: Appointment[];
   onEdit: () => void;
   onExpense: () => void;
 }
@@ -37,10 +42,13 @@ export function AppointmentCard({
   expenseCount,
   extraCount,
   showDate,
+  patientAppointments,
   onEdit,
   onExpense,
 }: AppointmentCardProps) {
   const { show } = useToast();
+  const { fmt } = useMoneyVisibility();
+  const [showAtestado, setShowAtestado] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [showPaymentSheet, setShowPaymentSheet] = useState(false);
@@ -94,6 +102,9 @@ export function AppointmentCard({
           <p style={{ fontWeight: 600, fontSize: 15.5, marginTop: 5 }}>{patient?.name ?? "Paciente removido"}</p>
           <p style={{ fontSize: 12.5, color: "var(--ink-faint)" }}>
             {treatment?.name}
+            {appointment.price != null && appointment.status !== "Concluído" && (
+              <span style={{ color: "var(--green)", fontWeight: 700 }}> · {fmt(appointment.price)}</span>
+            )}
             {showDate ? ` · ${formatDateISOToBR(appointment.date)}` : ""}
           </p>
           {appointment.notes && (
@@ -129,6 +140,12 @@ export function AppointmentCard({
             </>
           )}
 
+          {appointment.status === "Concluído" && patient && (
+            <button className="btn btn-sm btn-outline" onClick={() => setShowAtestado(true)}>
+              <FileTextIcon width={14} height={14} /> Atestado
+            </button>
+          )}
+
           {appointment.status === "Concluído" && revenue && (
             <>
               <button
@@ -148,6 +165,10 @@ export function AppointmentCard({
             </>
           )}
         </div>
+      )}
+
+      {appointment.status === "Agendado" && appointment.date > todayISO() && (
+        <ContactRow patient={patient} appointment={appointment} />
       )}
 
       {confirmingCancel && (
@@ -179,6 +200,14 @@ export function AppointmentCard({
           appointment={appointment}
           treatment={treatment}
           onClose={() => setShowCompleteSheet(false)}
+        />
+      )}
+      {showAtestado && patient && (
+        <AtestadoSheet
+          patientName={patient.name}
+          appointments={(patientAppointments ?? [appointment]).slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))}
+          preselectId={appointment.id}
+          onClose={() => setShowAtestado(false)}
         />
       )}
       {showExtraSheet && <ExtraListSheet appointment={appointment} onClose={() => setShowExtraSheet(false)} />}

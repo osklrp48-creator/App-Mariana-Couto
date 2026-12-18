@@ -14,6 +14,7 @@ export function PatientsList() {
   const { data: treatments, loading: lt } = useTreatments();
   const [query, setQuery] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [sort, setSort] = useState<"az" | "recent" | "old">("az");
 
   // A lista de pacientes é o que importa primeiro — não espera consultas e
   // tratamentos carregarem para aparecer. O "último atendimento" de cada
@@ -33,7 +34,17 @@ export function PatientsList() {
     }
   }
 
-  const patients = [...allPatients].sort((a, b) => a.name.localeCompare(b.name));
+  const totalDone = allAppointments.filter((a) => a.status === "Concluído").length;
+  const patients = [...allPatients].sort((a, b) => {
+    if (sort !== "az") {
+      const da = lastVisitByPatient.get(a.id)?.date;
+      const db = lastVisitByPatient.get(b.id)?.date;
+      if (da && !db) return -1;
+      if (!da && db) return 1;
+      if (da && db && da !== db) return sort === "recent" ? db.localeCompare(da) : da.localeCompare(db);
+    }
+    return a.name.localeCompare(b.name);
+  });
 
   const filtered = patients.filter((p) => {
     const q = normalizeSearch(query);
@@ -46,6 +57,28 @@ export function PatientsList() {
   return (
     <div className="stack">
       <PageHeader title="Pacientes" />
+
+      <div className="row" style={{ gap: 10, alignItems: "stretch" }}>
+        <div className="stat-tile">
+          <p className="l">Cadastrados</p>
+          <p className="v">{allPatients.length}</p>
+          <p className="d">paciente{allPatients.length === 1 ? "" : "s"}</p>
+        </div>
+        <div className="stat-tile">
+          <p className="l">Atendimentos</p>
+          <p className="v">{la ? "–" : totalDone}</p>
+          <p className="d">realizados</p>
+        </div>
+      </div>
+
+      <div className="chip-row">
+        <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-soft)" }}>Ordenar</span>
+        {([["az", "A–Z"], ["recent", "Recentes"], ["old", "Mais antigos"]] as const).map(([k, label]) => (
+          <button key={k} className={`chip ${sort === k ? "on" : ""}`} onClick={() => setSort(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
 
       <div className="search-box">
         <SearchIcon />

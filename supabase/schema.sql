@@ -39,6 +39,7 @@ create table if not exists public.appointments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   revenue_id text,
+  price numeric,
   notified_60 boolean not null default false,
   notified_30 boolean not null default false
 );

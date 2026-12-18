@@ -37,6 +37,7 @@ export interface AppointmentRow {
   created_at: string;
   updated_at: string;
   revenue_id: string | null;
+  price?: number | null;
   notified_60: boolean;
   notified_30: boolean;
 }
@@ -93,6 +94,7 @@ const appointmentFromRow = (r: AppointmentRow): Appointment => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   revenueId: r.revenue_id,
+  price: r.price === null || r.price === undefined ? null : Number(r.price),
   notified60: r.notified_60,
   notified30: r.notified_30,
 });
@@ -226,22 +228,28 @@ export const cloudRepo = {
     mapRow: appointmentFromRow,
     mirror: mirrorAppointments,
     async add(a: Appointment) {
-      assertNoError(
-        await supabase.from("appointments").insert({
-          id: a.id,
-          patient_id: a.patientId,
-          treatment_id: a.treatmentId,
-          date: a.date,
-          time: a.time,
-          status: a.status,
-          notes: a.notes,
-          created_at: a.createdAt,
-          updated_at: a.updatedAt,
-          revenue_id: a.revenueId,
-          notified_60: a.notified60,
-          notified_30: a.notified30,
-        })
-      );
+      const row: Record<string, unknown> = {
+        id: a.id,
+        patient_id: a.patientId,
+        treatment_id: a.treatmentId,
+        date: a.date,
+        time: a.time,
+        status: a.status,
+        notes: a.notes,
+        created_at: a.createdAt,
+        updated_at: a.updatedAt,
+        revenue_id: a.revenueId,
+        notified_60: a.notified60,
+        notified_30: a.notified30,
+      };
+      if (a.price !== undefined && a.price !== null) row.price = a.price;
+      let res = await supabase.from("appointments").insert(row);
+      // Banco ainda sem a coluna "price" (migração 004 não rodou): agenda sem o valor.
+      if (res.error && "price" in row && /price/i.test(res.error.message)) {
+        delete row.price;
+        res = await supabase.from("appointments").insert(row);
+      }
+      assertNoError(res);
     },
     async update(id: string, patch: Partial<Appointment>) {
       const row: Record<string, unknown> = {};
@@ -253,9 +261,16 @@ export const cloudRepo = {
       if (patch.notes !== undefined) row.notes = patch.notes;
       if (patch.updatedAt !== undefined) row.updated_at = patch.updatedAt;
       if (patch.revenueId !== undefined) row.revenue_id = patch.revenueId;
+      if (patch.price !== undefined) row.price = patch.price;
       if (patch.notified60 !== undefined) row.notified_60 = patch.notified60;
       if (patch.notified30 !== undefined) row.notified_30 = patch.notified30;
-      assertNoError(await supabase.from("appointments").update(row).eq("id", id));
+      let res = await supabase.from("appointments").update(row).eq("id", id);
+      if (res.error && "price" in row && /price/i.test(res.error.message)) {
+        delete row.price;
+        if (Object.keys(row).length === 0) return;
+        res = await supabase.from("appointments").update(row).eq("id", id);
+      }
+      assertNoError(res);
     },
     async remove(id: string) {
       assertNoError(await supabase.from("appointments").delete().eq("id", id));

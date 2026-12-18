@@ -12,7 +12,7 @@ interface CompleteAppointmentSheetProps {
 
 export function CompleteAppointmentSheet({ appointment, treatment, onClose }: CompleteAppointmentSheetProps) {
   const { show } = useToast();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(appointment.price != null ? String(appointment.price).replace(".", ",") : "");
   const [saving, setSaving] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -45,9 +45,9 @@ export function CompleteAppointmentSheet({ appointment, treatment, onClose }: Co
             inputMode="decimal"
             placeholder="0,00"
             required
-            autoFocus
+            autoFocus={appointment.price == null}
           />
-          <p className="hint">Informe o valor real cobrado neste atendimento.</p>
+          <p className="hint">{appointment.price != null ? "Valor combinado no agendamento. Altere se mudou." : "Informe o valor real cobrado neste atendimento."}</p>
         </div>
 
         <button className="btn btn-primary btn-block" type="submit" disabled={saving}>
