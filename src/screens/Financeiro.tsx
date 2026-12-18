@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { PageHeader } from "../components/PageHeader";
+import { useMoneyVisibility } from "../lib/moneyVisibility";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { db, ensureSettings } from "../db/db";
 import { cloudRepo } from "../lib/cloudRepo";
@@ -9,7 +10,7 @@ import type { Expense, Revenue } from "../db/types";
 import { formatCurrency, formatDateISOToBR, currentMonthISO, currentYear, todayISO } from "../lib/format";
 import { matchesPeriod, type PeriodType } from "../lib/period";
 import { RevenueForm } from "./RevenueForm";
-import { ChevronDownIcon, PlusIcon, TrashIcon } from "../components/icons";
+import { ChevronDownIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "../components/icons";
 import { useToast } from "../contexts/ToastContext";
 
 interface PatientProfitAppointment {
@@ -174,6 +175,7 @@ function AutoExpenseSettings() {
 }
 
 export function Financeiro() {
+  const { hidden: moneyHidden, toggle: toggleMoney, fmt } = useMoneyVisibility();
   const { show } = useToast();
   const [periodType, setPeriodType] = useState<PeriodType>("mes");
   const [periodValue, setPeriodValue] = useState(currentMonthISO());
@@ -250,9 +252,18 @@ export function Financeiro() {
       <PageHeader
         title="Financeiro"
         action={
-          <button className="icon-btn" onClick={() => setShowRevenueForm(true)} aria-label="Nova receita">
-            <PlusIcon />
-          </button>
+          <div className="row">
+            <button
+              className="icon-btn"
+              onClick={toggleMoney}
+              aria-label={moneyHidden ? "Mostrar valores" : "Ocultar valores"}
+            >
+              {moneyHidden ? <EyeOffIcon /> : <EyeIcon />}
+            </button>
+            <button className="icon-btn" onClick={() => setShowRevenueForm(true)} aria-label="Nova receita">
+              <PlusIcon />
+            </button>
+          </div>
         }
       />
 
@@ -288,19 +299,19 @@ export function Financeiro() {
       <div className="grid-2">
         <div className="kpi-card green">
           <p className="label">Recebido</p>
-          <p className="value">{formatCurrency(recebido)}</p>
+          <p className="value">{fmt(recebido)}</p>
         </div>
         <div className="kpi-card wine">
           <p className="label">Despesas</p>
-          <p className="value">{formatCurrency(totalDespesas)}</p>
+          <p className="value">{fmt(totalDespesas)}</p>
         </div>
         <div className="kpi-card">
           <p className="label">Lucro</p>
-          <p className="value">{formatCurrency(lucro)}</p>
+          <p className="value">{fmt(lucro)}</p>
         </div>
         <div className="kpi-card amber">
           <p className="label">Pendente</p>
-          <p className="value">{formatCurrency(pendente)}</p>
+          <p className="value">{fmt(pendente)}</p>
         </div>
         <div className="kpi-card" style={{ gridColumn: "1 / -1" }}>
           <p className="label">Clientes atendidos</p>
@@ -315,21 +326,21 @@ export function Financeiro() {
         <div className="stack" style={{ gap: 8, marginTop: 10 }}>
           <div className="row-between">
             <p style={{ fontSize: 13.5 }}>Atendimentos</p>
-            <p className="mono" style={{ fontWeight: 700 }}>{formatCurrency(recebidoAtendimentos)}</p>
+            <p className="mono" style={{ fontWeight: 700 }}>{fmt(recebidoAtendimentos)}</p>
           </div>
           <div className="row-between">
             <p style={{ fontSize: 13.5 }}>Extras (durante a consulta)</p>
-            <p className="mono" style={{ fontWeight: 700 }}>{formatCurrency(recebidoExtras)}</p>
+            <p className="mono" style={{ fontWeight: 700 }}>{fmt(recebidoExtras)}</p>
           </div>
           {recebidoAvulso > 0 && (
             <div className="row-between">
               <p style={{ fontSize: 13.5 }}>Avulso (sem consulta vinculada)</p>
-              <p className="mono" style={{ fontWeight: 700 }}>{formatCurrency(recebidoAvulso)}</p>
+              <p className="mono" style={{ fontWeight: 700 }}>{fmt(recebidoAvulso)}</p>
             </div>
           )}
           <div className="row-between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
             <p style={{ fontSize: 13.5, fontWeight: 600 }}>Total recebido</p>
-            <p className="mono" style={{ fontWeight: 700 }}>{formatCurrency(recebido)}</p>
+            <p className="mono" style={{ fontWeight: 700 }}>{fmt(recebido)}</p>
           </div>
         </div>
       </div>
@@ -356,7 +367,7 @@ export function Financeiro() {
                   </div>
                   <div className="row" style={{ gap: 8 }}>
                     <div style={{ textAlign: "right" }}>
-                      <p className="mono" style={{ fontWeight: 700 }}>{formatCurrency(r.value)}</p>
+                      <p className="mono" style={{ fontWeight: 700 }}>{fmt(r.value)}</p>
                       <span className={`pill ${r.status === "Pago" ? "pill-green" : "pill-amber"}`}>{r.status}</span>
                     </div>
                     <button
@@ -393,7 +404,7 @@ export function Financeiro() {
                     </p>
                   </div>
                   <div className="row" style={{ gap: 8 }}>
-                    <p className="mono" style={{ fontWeight: 700 }}>{formatCurrency(e.value)}</p>
+                    <p className="mono" style={{ fontWeight: 700 }}>{fmt(e.value)}</p>
                     <button
                       className="icon-btn"
                       style={{ color: "var(--red)" }}
@@ -430,12 +441,12 @@ export function Financeiro() {
                       <p style={{ fontWeight: 600 }}>{p.name}</p>
                       <p style={{ fontSize: 12, color: "var(--ink-faint)" }}>
                         {p.appointments.length} atendimento{p.appointments.length === 1 ? "" : "s"} · Recebido{" "}
-                        {formatCurrency(p.totalValue)} − Despesas {formatCurrency(p.totalExpenses)}
+                        {fmt(p.totalValue)} − Despesas {fmt(p.totalExpenses)}
                       </p>
                     </div>
                     <div className="row" style={{ gap: 6 }}>
                       <span className="mono" style={{ fontWeight: 700, color: p.profit >= 0 ? "var(--green)" : "var(--red)" }}>
-                        {formatCurrency(p.profit)}
+                        {fmt(p.profit)}
                       </span>
                       <ChevronDownIcon width={18} height={18} />
                     </div>
@@ -452,11 +463,11 @@ export function Financeiro() {
                           <div>
                             <p style={{ fontSize: 13, fontWeight: 600 }}>{a.label}</p>
                             <p style={{ fontSize: 12, color: "var(--ink-faint)" }}>
-                              {formatDateISOToBR(a.date)} · Recebido {formatCurrency(a.value)} − Despesas{" "}
-                              {formatCurrency(a.expenses)}
+                              {formatDateISOToBR(a.date)} · Recebido {fmt(a.value)} − Despesas{" "}
+                              {fmt(a.expenses)}
                             </p>
                           </div>
-                          <p className="mono" style={{ fontWeight: 700, fontSize: 13.5 }}>{formatCurrency(a.profit)}</p>
+                          <p className="mono" style={{ fontWeight: 700, fontSize: 13.5 }}>{fmt(a.profit)}</p>
                         </div>
                       ))}
                     </div>

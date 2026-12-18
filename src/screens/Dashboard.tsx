@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { formatCurrency, greeting, todayISO } from "../lib/format";
+import { greeting, todayISO } from "../lib/format";
 import { getPermissionState, requestNotificationPermission } from "../lib/notifications";
 import { usePatients, useTreatments, useAppointments, useRevenues } from "../lib/entityHooks";
-import { BellIcon, CalendarIcon, PlusIcon } from "../components/icons";
+import { useMoneyVisibility } from "../lib/moneyVisibility";
+import { BellIcon, CalendarIcon, EyeIcon, EyeOffIcon, PlusIcon } from "../components/icons";
 import { useToast } from "../contexts/ToastContext";
 
 export function Dashboard() {
+  const { hidden: moneyHidden, toggle: toggleMoney, fmt } = useMoneyVisibility();
   const { show } = useToast();
   const today = todayISO();
   const monthPrefix = today.slice(0, 7);
@@ -52,11 +54,20 @@ export function Dashboard() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>{greeting()}, Mariana</h1>
-        <p style={{ color: "var(--ink-soft)", fontSize: 13, marginTop: 3 }}>
-          {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}
-        </p>
+      <div className="row-between">
+        <div>
+          <h1>{greeting()}, Mariana</h1>
+          <p style={{ color: "var(--ink-soft)", fontSize: 13, marginTop: 3 }}>
+            {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}
+          </p>
+        </div>
+        <button
+          className="icon-btn"
+          onClick={toggleMoney}
+          aria-label={moneyHidden ? "Mostrar valores" : "Ocultar valores"}
+        >
+          {moneyHidden ? <EyeOffIcon /> : <EyeIcon />}
+        </button>
       </div>
 
       {showBanner && (
@@ -95,11 +106,11 @@ export function Dashboard() {
         </div>
         <div className="kpi-card green">
           <p className="label">Recebido no mês</p>
-          <p className="value">{formatCurrency(receivedThisMonth)}</p>
+          <p className="value">{fmt(receivedThisMonth)}</p>
         </div>
         <div className="kpi-card amber">
           <p className="label">A receber</p>
-          <p className="value">{formatCurrency(pending)}</p>
+          <p className="value">{fmt(pending)}</p>
         </div>
       </div>
 
