@@ -149,3 +149,7 @@ export function uberUrl(address: string, patientName: string, coords?: { lat: nu
 export function collectionText(patientName: string, value: string, dateBR: string): string {
   return `Olá, ${firstName(patientName)}! Aqui é a Mariana Couto. Passando para lembrar do pagamento do atendimento de ${dateBR} (${value}). Pode ser Pix ou outra forma. Obrigada! 🌸`;
 }
+
+export function reviewText(patientName: string, url: string): string {
+  return `Olá, ${firstName(patientName)}! Foi um prazer te atender. 🌸 Sua opinião é muito importante para mim. Se puder, deixe uma avaliação sobre o atendimento neste link: ${url} Muito obrigada!`;
+}

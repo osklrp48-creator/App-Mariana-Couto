@@ -3,6 +3,10 @@ import { Sheet } from "../../components/Sheet";
 import type { Appointment, Treatment } from "../../db/types";
 import { finalizeAppointment } from "../../lib/businessLogic";
 import { useToast } from "../../contexts/ToastContext";
+import { usePatients } from "../../lib/entityHooks";
+import { GOOGLE_REVIEW_URL } from "../../lib/config";
+import { reviewText, whatsappNumber, whatsappUrl, firstName } from "../../lib/contact";
+import { WhatsAppIcon } from "../../components/icons";
 
 interface CompleteAppointmentSheetProps {
   appointment: Appointment;
@@ -14,6 +18,9 @@ export function CompleteAppointmentSheet({ appointment, treatment, onClose }: Co
   const { show } = useToast();
   const [value, setValue] = useState(appointment.price != null ? String(appointment.price).replace(".", ",") : "");
   const [saving, setSaving] = useState(false);
+  const [askReview, setAskReview] = useState(false);
+  const { data: patients } = usePatients();
+  const patient = patients.find((p) => p.id === appointment.patientId);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,11 +30,39 @@ export function CompleteAppointmentSheet({ appointment, treatment, onClose }: Co
     try {
       await finalizeAppointment(appointment, numeric);
       show("Atendimento concluído");
-      onClose();
+      if (GOOGLE_REVIEW_URL && patient && whatsappNumber(patient.phone)) {
+        setAskReview(true);
+      } else {
+        onClose();
+      }
     } finally {
       setSaving(false);
     }
   };
+
+  if (askReview && patient) {
+    const send = () => {
+      const url = whatsappUrl(patient.phone, reviewText(patient.name, GOOGLE_REVIEW_URL));
+      if (url) window.open(url, "_blank", "noopener");
+      onClose();
+    };
+    return (
+      <Sheet title="Atendimento concluído" onClose={onClose}>
+        <div className="stack">
+          <p style={{ fontSize: 15 }}>
+            Deseja encaminhar o link para <strong>{firstName(patient.name)}</strong> avaliar o atendimento no Google?
+          </p>
+          <p style={{ fontSize: 13, color: "var(--ink-soft)" }}>Abre a conversa no WhatsApp com a mensagem pronta. É só tocar em enviar.</p>
+          <button className="btn btn-primary btn-block" onClick={send}>
+            <WhatsAppIcon width={16} height={16} /> Enviar pelo WhatsApp
+          </button>
+          <button className="btn btn-outline btn-block" onClick={onClose}>
+            Agora não
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet title="Concluir atendimento" onClose={onClose}>
