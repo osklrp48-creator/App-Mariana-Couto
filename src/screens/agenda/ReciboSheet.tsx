@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import { buildReciboPdf } from "../../lib/recibo";
-import { shareOrDownloadPdf } from "../../lib/pdf";
+import { PdfPreview } from "../../components/PdfPreview";
 import { todayISO } from "../../lib/format";
 import { useToast } from "../../contexts/ToastContext";
 
@@ -22,6 +22,7 @@ export function ReciboSheet({ patientName, serviceDateISO, defaultValue, payment
   const [payer, setPayer] = useState(patientName);
   const [dateISO, setDateISO] = useState(todayISO());
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ blob: Blob; filename: string } | null>(null);
 
   const numeric = parseFloat(value.replace(",", "."));
   const valid = !Number.isNaN(numeric) && numeric > 0 && payer.trim().length > 0;
@@ -39,14 +40,17 @@ export function ReciboSheet({ patientName, serviceDateISO, defaultValue, payment
         dateISO,
       });
       const safe = payer.replace(/[^\p{L}\p{N} ]/gu, "").trim().replace(/\s+/g, "-");
-      await shareOrDownloadPdf(blob, `recibo-${safe}.pdf`);
-      onClose();
+      setPreview({ blob, filename: `recibo-${safe}.pdf` });
     } catch {
       show("Não foi possível gerar o recibo.", "error");
     } finally {
       setBusy(false);
     }
   };
+
+  if (preview) {
+    return <PdfPreview blob={preview.blob} filename={preview.filename} onBack={() => setPreview(null)} onDone={onClose} onClose={onClose} />;
+  }
 
   return (
     <Sheet title="Gerar recibo" onClose={onClose}>
@@ -71,7 +75,7 @@ export function ReciboSheet({ patientName, serviceDateISO, defaultValue, payment
         </div>
         {paymentMethod && <p style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>Forma de pagamento: {paymentMethod}</p>}
         <button className="btn btn-primary btn-block" disabled={!valid || busy} onClick={generate}>
-          {busy ? "Gerando..." : "Gerar recibo (PDF)"}
+          {busy ? "Gerando..." : "Ver recibo"}
         </button>
       </div>
     </Sheet>

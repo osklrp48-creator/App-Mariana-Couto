@@ -2,7 +2,8 @@ import { useState } from "react";
 import { PageHeader } from "../components/PageHeader";
 import { usePatients, useRevenues, useExpenses } from "../lib/entityHooks";
 import { formatCurrency, formatDateISOToBR, currentMonthISO, monthLabel } from "../lib/format";
-import { buildMonthlyReportPdf, shareOrDownloadPdf } from "../lib/pdf";
+import { buildMonthlyReportPdf } from "../lib/pdf";
+import { PdfPreview } from "../components/PdfPreview";
 import { ShareIcon } from "../components/icons";
 import { useToast } from "../contexts/ToastContext";
 
@@ -10,6 +11,7 @@ export function Relatorio() {
   const { show } = useToast();
   const [monthISO, setMonthISO] = useState(currentMonthISO());
   const [exporting, setExporting] = useState(false);
+  const [preview, setPreview] = useState<{ blob: Blob; filename: string } | null>(null);
 
   const { data: revenues, loading: lr } = useRevenues();
   const { data: expenses, loading: le } = useExpenses();
@@ -43,7 +45,7 @@ export function Relatorio() {
         expenses: monthExpenses,
         patients,
       });
-      await shareOrDownloadPdf(blob, `relatorio-${monthISO}.pdf`);
+      setPreview({ blob, filename: `relatorio-${monthISO}.pdf` });
     } catch {
       show("Não foi possível gerar o PDF.", "error");
     } finally {
@@ -78,7 +80,7 @@ export function Relatorio() {
       </div>
 
       <button className="btn btn-primary btn-block" onClick={handleExport} disabled={exporting}>
-        <ShareIcon width={16} height={16} /> {exporting ? "Gerando PDF..." : "Compartilhar PDF"}
+        <ShareIcon width={16} height={16} /> {exporting ? "Gerando PDF..." : "Ver relatório em PDF"}
       </button>
 
       <div>
@@ -163,6 +165,15 @@ export function Relatorio() {
           )}
         </div>
       </div>
+      {preview && (
+        <PdfPreview
+          blob={preview.blob}
+          filename={preview.filename}
+          onBack={() => setPreview(null)}
+          onDone={() => setPreview(null)}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </div>
   );
 }

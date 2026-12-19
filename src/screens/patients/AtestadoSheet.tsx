@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import { XIcon } from "../../components/icons";
 import { buildAtestadoPdf, type AtestadoParams } from "../../lib/atestado";
-import { shareOrDownloadPdf } from "../../lib/pdf";
+import { PdfPreview } from "../../components/PdfPreview";
 import { formatDateISOToBR, todayISO } from "../../lib/format";
 import type { Appointment } from "../../db/types";
 import { useToast } from "../../contexts/ToastContext";
@@ -63,6 +63,7 @@ export function AtestadoSheet({ patientName, appointments, preselectId, onClose 
   const [manual, setManual] = useState<{ date: string; time: string }[]>([]);
   const [dateISO, setDateISO] = useState(todayISO());
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ blob: Blob; filename: string } | null>(null);
 
   const adaptations = [
     ...PRESET_ADAPTATIONS.filter((_, i) => selected[i]),
@@ -90,14 +91,17 @@ export function AtestadoSheet({ patientName, appointments, preselectId, onClose 
       };
       const blob = buildAtestadoPdf(params);
       const safe = patientName.replace(/[^\p{L}\p{N} ]/gu, "").trim().replace(/\s+/g, "-");
-      await shareOrDownloadPdf(blob, `atestado-${safe}.pdf`);
-      onClose();
+      setPreview({ blob, filename: `atestado-${safe}.pdf` });
     } catch {
       show("Não foi possível gerar o atestado.", "error");
     } finally {
       setBusy(false);
     }
   };
+
+  if (preview) {
+    return <PdfPreview blob={preview.blob} filename={preview.filename} onBack={() => setPreview(null)} onDone={onClose} onClose={onClose} />;
+  }
 
   return (
     <Sheet title="Gerar atestado" onClose={onClose}>
@@ -229,7 +233,7 @@ export function AtestadoSheet({ patientName, appointments, preselectId, onClose 
         </div>
 
         <button className="btn btn-primary btn-block" onClick={generate} disabled={!canGenerate || busy}>
-          {busy ? "Gerando..." : "Gerar e compartilhar PDF"}
+          {busy ? "Gerando..." : "Ver atestado"}
         </button>
       </div>
     </Sheet>
