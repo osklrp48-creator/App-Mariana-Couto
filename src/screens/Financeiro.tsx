@@ -335,9 +335,6 @@ export function Financeiro() {
           <span>Recebido {recebidoPct}% do previsto</span>
           <span>Previsto {fmt(previsto)}</span>
         </span>
-        <span className="where" style={{ marginTop: 6 }}>
-          {clientesAtendidos} cliente{clientesAtendidos === 1 ? "" : "s"} atendido{clientesAtendidos === 1 ? "" : "s"}
-        </span>
       </div>
 
       <div className="row" style={{ gap: 8 }}>
@@ -352,6 +349,17 @@ export function Financeiro() {
         <div className="stat-tile">
           <p className="l">Despesas</p>
           <p className="v" style={{ fontSize: 19 }}>{fmt(totalDespesas)}</p>
+        </div>
+      </div>
+
+      <div className="row" style={{ gap: 8 }}>
+        <div className="stat-tile">
+          <p className="l">Clientes atendidos</p>
+          <p className="v" style={{ fontSize: 26 }}>{clientesAtendidos}</p>
+        </div>
+        <div className="stat-tile">
+          <p className="l">Atendimentos</p>
+          <p className="v" style={{ fontSize: 26 }}>{periodAppointmentsConcluidos.length}</p>
         </div>
       </div>
 
