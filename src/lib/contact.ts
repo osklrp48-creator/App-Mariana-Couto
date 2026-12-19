@@ -133,24 +133,45 @@ export function buildRouteOptions(rawAddress: string, patientName: string): Rout
  * Tenta o endereço completo e, se não achar, versões mais curtas
  * (complemento como "Torre 01, Ap 1304" costuma atrapalhar). Falha em silêncio.
  */
+const METRO_BOX = { minLon: -38.85, minLat: -13.2, maxLon: -38.05, maxLat: -12.45 };
+const inMetro = (lat: number, lng: number) =>
+  lat >= METRO_BOX.minLat && lat <= METRO_BOX.maxLat && lng >= METRO_BOX.minLon && lng <= METRO_BOX.maxLon;
+
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const res = await fetch(url, { signal: ctrl.signal, headers: { "Accept-Language": "pt-BR" } });
+    clearTimeout(timer);
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
-  const full = withCity(address);
   const parts = address.split(",").map((x) => x.trim()).filter(Boolean);
-  const attempts = [...new Set([full, withCity(parts.slice(0, 3).join(", ")), withCity(parts.slice(0, 2).join(", "))])].filter(Boolean);
+  const attempts = [
+    ...new Set([withCity(address), withCity(parts.slice(0, 3).join(", ")), withCity(parts.slice(0, 2).join(", "))]),
+  ].filter(Boolean);
+  const box = `${METRO_BOX.minLon},${METRO_BOX.maxLat},${METRO_BOX.maxLon},${METRO_BOX.minLat}`;
+
+  // 1) Nominatim (OpenStreetMap), só dentro da região metropolitana.
   for (const q of attempts) {
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 4000);
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&viewbox=-38.85,-12.45,-38.05,-13.20&bounded=1&q=${encodeURIComponent(q)}`,
-        { signal: ctrl.signal, headers: { "Accept-Language": "pt-BR" } },
-      );
-      clearTimeout(timer);
-      if (!res.ok) continue;
-      const data = (await res.json()) as { lat: string; lon: string }[];
-      if (data[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-    } catch {
-      /* tenta a próxima versão */
+    const data = await getJson<{ lat: string; lon: string }[]>(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&viewbox=${box}&bounded=1&q=${encodeURIComponent(q)}`,
+    );
+    const r = data?.[0];
+    if (r && inMetro(parseFloat(r.lat), parseFloat(r.lon))) return { lat: parseFloat(r.lat), lng: parseFloat(r.lon) };
+  }
+  // 2) Photon (outro serviço), caso o primeiro não ache.
+  for (const q of attempts) {
+    const data = await getJson<{ features?: { geometry: { coordinates: [number, number] } }[] }>(
+      `https://photon.komoot.io/api/?limit=3&lat=-12.97&lon=-38.5&bbox=${METRO_BOX.minLon},${METRO_BOX.minLat},${METRO_BOX.maxLon},${METRO_BOX.maxLat}&q=${encodeURIComponent(q)}`,
+    );
+    for (const f of data?.features ?? []) {
+      const [lng, lat] = f.geometry.coordinates;
+      if (inMetro(lat, lng)) return { lat, lng };
     }
   }
   return null;
