@@ -55,12 +55,14 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
   doc.setFontSize(17);
   doc.setTextColor(WINE);
   doc.text("ATESTADO DE PODOLOGIA", W / 2, y, { align: "center" });
-  y += 40;
+  y += 46;
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(12);
+  // Textos longos (muitas visitas/adaptações) usam letra e espaçamento menores para caber.
+  const dense = (p.visits?.length ?? 0) > 3 || p.adaptations.length >= 3;
+  doc.setFontSize(dense ? 12 : 13);
   doc.setTextColor(INK);
-  const lh = 18;
+  const lh = dense ? 17 : 22;
 
   const paragraph = (text: string, opts: { justify?: boolean; gap?: number } = {}) => {
     const lines = doc.splitTextToSize(text, textW) as string[];
@@ -70,7 +72,7 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
       else doc.text(line, margin, y);
       y += lh;
     });
-    y += opts.gap ?? 10;
+    y += opts.gap ?? (dense ? 8 : 14);
   };
 
   paragraph(`Assunto: Solicitação de Adequações Temporárias para ${p.patientName} em Tratamento de podologia`, { gap: 14 });
@@ -137,7 +139,7 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
   const sigW = 250;
   const sigH = sigW * (87 / 900);
   const sigBlock = sigH + 44;
-  const sigY = Math.max(y + 10, H - footerH - 40 - sigBlock);
+  const sigY = Math.max(y + 22, Math.min(y + 70, H - footerH - 40 - sigBlock));
   doc.addImage(assinaturaUrl, "PNG", (W - sigW) / 2, sigY, sigW, sigH);
   doc.setTextColor(INK);
   doc.setFont("helvetica", "normal");
