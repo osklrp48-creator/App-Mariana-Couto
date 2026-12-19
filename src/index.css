@@ -794,3 +794,5 @@ button {
 .contact-row .act-btn svg { width: 16px; height: 16px; }
 .opt-btn .ico svg { width: 24px; height: 24px; flex-shrink: 0; }
 .fab-plus svg { width: 26px; height: 26px; }
+.stat-tile { overflow: hidden; }
+.stat-tile .v { white-space: nowrap; }

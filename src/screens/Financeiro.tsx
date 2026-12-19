@@ -337,29 +337,23 @@ export function Financeiro() {
         </span>
       </div>
 
-      <div className="row" style={{ gap: 8 }}>
+      <div className="grid-2" style={{ gap: 8 }}>
         <div className="stat-tile">
           <p className="l">Recebido</p>
-          <p className="v" style={{ fontSize: 19, color: "var(--green)" }}>{fmt(recebido)}</p>
+          <p className="v" style={{ fontSize: 22, color: "var(--green)" }}>{fmt(recebido)}</p>
         </div>
         <div className="stat-tile">
           <p className="l">A receber</p>
-          <p className="v" style={{ fontSize: 19, color: "#7a5a00" }}>{fmt(pendente)}</p>
+          <p className="v" style={{ fontSize: 22, color: "#7a5a00" }}>{fmt(pendente)}</p>
         </div>
         <div className="stat-tile">
           <p className="l">Despesas</p>
-          <p className="v" style={{ fontSize: 19 }}>{fmt(totalDespesas)}</p>
+          <p className="v" style={{ fontSize: 22 }}>{fmt(totalDespesas)}</p>
         </div>
-      </div>
-
-      <div className="row" style={{ gap: 8 }}>
         <div className="stat-tile">
           <p className="l">Clientes atendidos</p>
-          <p className="v" style={{ fontSize: 26 }}>{clientesAtendidos}</p>
-        </div>
-        <div className="stat-tile">
-          <p className="l">Atendimentos</p>
-          <p className="v" style={{ fontSize: 26 }}>{periodAppointmentsConcluidos.length}</p>
+          <p className="v" style={{ fontSize: 22 }}>{clientesAtendidos}</p>
+          <p className="d">{periodAppointmentsConcluidos.length} atendimento{periodAppointmentsConcluidos.length === 1 ? "" : "s"}</p>
         </div>
       </div>
 
