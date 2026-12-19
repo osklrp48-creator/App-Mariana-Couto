@@ -102,7 +102,7 @@ export function buildRouteOptions(address: string, patientName: string): RouteOp
     {
       id: "99",
       name: "99",
-      sub: "Copia o endereço e abre o 99",
+      sub: "Copia o endereço. Depois é só abrir o 99 e colar",
       url: "https://99app.com/",
       copyAddress: true,
     },

@@ -84,7 +84,10 @@ export function RouteSheet({ patient, onClose }: { patient: Patient; onClose: ()
       await copy(coords ? "Endereço copiado também, por garantia." : "Endereço copiado. Se não vier no Uber, cole em Para onde?");
       setBusy(false);
     } else if (o.copyAddress) {
-      await copy("Endereço copiado. Cole no 99.");
+      // O 99 não tem link público para abrir o app com destino. Copia e avisa.
+      await copy("Endereço copiado. Abra o 99 e cole em Para onde?");
+      onClose();
+      return;
     }
     onClose();
     // location.href evita o bloqueio de pop-up do iPhone depois de uma espera
