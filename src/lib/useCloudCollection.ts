@@ -1,5 +1,5 @@
-import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
-import { useEffect, useRef, useState } from "react";
+import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -19,109 +19,140 @@ interface CollectionResult<T> {
   error: string | null;
 }
 
-let instanceCounter = 0;
-
 /**
- * Loads a table scoped to the signed-in user (enforced by RLS) and keeps it
- * live across devices via Supabase Realtime. Optionally mirrors the full
- * list into a local store (Dexie) as a read-only cache for the service
- * worker's notification checks.
+ * Uma única cópia dos dados por tabela (e por usuário), compartilhada por todas as
+ * telas. Antes, cada tela que abria refazia o download da tabela inteira e abria
+ * um canal Realtime novo, então toda troca de aba esperava a rede. Agora o dado
+ * já está na memória (mostra na hora) e o Realtime o mantém atualizado.
  */
+interface Store {
+  table: string;
+  userId: string;
+  data: unknown[];
+  loading: boolean;
+  error: string | null;
+  listeners: Set<() => void>;
+  channel: RealtimeChannel | null;
+  onVisible: (() => void) | null;
+  mapRow: (row: never) => Entity;
+  mirror?: (rows: never[]) => void | Promise<void>;
+  loadedOnce: boolean;
+}
+
+const stores = new Map<string, Store>();
+
+function notify(s: Store) {
+  s.listeners.forEach((l) => l());
+}
+
+function teardown(s: Store) {
+  if (s.onVisible) document.removeEventListener("visibilitychange", s.onVisible);
+  if (s.channel) supabase.removeChannel(s.channel);
+  s.channel = null;
+  s.onVisible = null;
+  stores.delete(`${s.table}:${s.userId}`);
+}
+
+async function fetchStore(s: Store) {
+  const { data: rows, error } = await supabase.from(s.table).select("*");
+  if (stores.get(`${s.table}:${s.userId}`) !== s) return;
+  if (error) {
+    s.error = error.message;
+    s.loading = false;
+    notify(s);
+    return;
+  }
+  s.error = null;
+  s.data = ((rows ?? []) as never[]).map(s.mapRow);
+  s.loading = false;
+  s.loadedOnce = true;
+  s.mirror?.(s.data as never[]);
+  notify(s);
+}
+
+function startStore(s: Store) {
+  void fetchStore(s);
+
+  // Rede de segurança: o Realtime pode perder eventos com o app em segundo plano.
+  s.onVisible = () => {
+    if (document.visibilityState === "visible") void fetchStore(s);
+  };
+  document.addEventListener("visibilitychange", s.onVisible);
+
+  s.channel = supabase
+    .channel(`${s.table}-${s.userId}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: s.table, filter: `user_id=eq.${s.userId}` },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+        const prev = s.data as Entity[];
+        let next: Entity[];
+        if (payload.eventType === "DELETE") {
+          const oldId = (payload.old as Partial<Entity>).id;
+          next = prev.filter((e) => e.id !== oldId);
+        } else {
+          const entity = s.mapRow(payload.new as never);
+          const idx = prev.findIndex((e) => e.id === entity.id);
+          next = idx >= 0 ? [...prev.slice(0, idx), entity, ...prev.slice(idx + 1)] : [...prev, entity];
+        }
+        s.data = next;
+        s.mirror?.(next as never[]);
+        notify(s);
+      }
+    )
+    .subscribe((status) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.error(`[realtime] ${s.table} ${status} — refetching as fallback`);
+        void fetchStore(s);
+      }
+    });
+}
+
+function getStore(table: string, userId: string, mapRow: Store["mapRow"], mirror: Store["mirror"]): Store {
+  const key = `${table}:${userId}`;
+  let s = stores.get(key);
+  if (s) return s;
+  // Troca de usuário: descarta o que sobrou do anterior.
+  for (const other of [...stores.values()]) if (other.table === table) teardown(other);
+  s = { table, userId, data: [], loading: true, error: null, listeners: new Set(), channel: null, onVisible: null, mapRow, mirror, loadedOnce: false };
+  stores.set(key, s);
+  startStore(s);
+  return s;
+}
+
+/** Chamado ao sair da conta: encerra os canais e apaga os dados da memória. */
+export function resetCloudCollections() {
+  for (const s of [...stores.values()]) {
+    teardown(s);
+    s.data = [];
+    notify(s);
+  }
+}
+
 export function useCloudCollection<Row extends object, T extends Entity>({
   table,
   mapRow,
   mirror,
 }: CollectionConfig<Row, T>): CollectionResult<T> {
-  const [data, setData] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  // Every hook instance needs its own channel — sharing a channel name
-  // across two components subscribed to the same table (e.g. a screen and
-  // a sheet it opens on top of it) breaks both subscriptions silently.
-  const instanceId = useRef(++instanceCounter);
-  // The session is already resolved once in AuthContext by the time any
-  // screen renders — reusing it here avoids an extra round trip per hook
-  // instance (supabase.auth.getUser() re-validates with the server instead
-  // of reading the already-known session).
   const { session } = useAuth();
   const userId = session?.user.id;
+  const [, force] = useState(0);
+
+  const store = userId
+    ? getStore(table, userId, mapRow as Store["mapRow"], mirror as Store["mirror"])
+    : null;
 
   useEffect(() => {
-    let active = true;
-
-    async function init() {
-      if (!userId || !active) {
-        setLoading(false);
-        return;
-      }
-
-      const fetchOnce = async () => {
-        const { data: rows, error: fetchError } = await supabase.from(table).select("*");
-        if (!active) return;
-        if (fetchError) {
-          setError(fetchError.message);
-          setLoading(false);
-          return;
-        }
-        const entities = ((rows ?? []) as Row[]).map(mapRow);
-        setData(entities);
-        mirror?.(entities);
-        setLoading(false);
-      };
-
-      await fetchOnce();
-      if (!active) return;
-
-      // Safety net: Realtime can miss events (dropped connection, a tab
-      // that was backgrounded, etc.), so re-fetch whenever the app regains
-      // focus instead of relying on the socket alone.
-      const onVisible = () => {
-        if (document.visibilityState === "visible") fetchOnce();
-      };
-      document.addEventListener("visibilitychange", onVisible);
-
-      const channelName = `${table}-${userId}-${instanceId.current}`;
-      const channel = supabase
-        .channel(channelName)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table, filter: `user_id=eq.${userId}` },
-          (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
-            setData((prev) => {
-              let next: T[];
-              if (payload.eventType === "DELETE") {
-                const oldId = (payload.old as Partial<Entity>).id;
-                next = prev.filter((e) => e.id !== oldId);
-              } else {
-                const entity = mapRow(payload.new as Row);
-                const idx = prev.findIndex((e) => e.id === entity.id);
-                next = idx >= 0 ? [...prev.slice(0, idx), entity, ...prev.slice(idx + 1)] : [...prev, entity];
-              }
-              mirror?.(next);
-              return next;
-            });
-          }
-        )
-        .subscribe((status) => {
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            console.error(`[realtime] ${channelName} ${status} — refetching as fallback`);
-            fetchOnce();
-          }
-        });
-
-      return () => {
-        document.removeEventListener("visibilitychange", onVisible);
-        supabase.removeChannel(channel);
-      };
-    }
-
-    const cleanupPromise = init();
-
+    if (!store) return;
+    const l = () => force((n) => n + 1);
+    store.listeners.add(l);
+    // Pode ter mudado entre o render e o efeito.
+    l();
     return () => {
-      active = false;
-      cleanupPromise.then((cleanup) => cleanup?.());
+      store.listeners.delete(l);
     };
-  }, [table, userId]);
+  }, [store]);
 
-  return { data, loading, error };
+  if (!store) return { data: [], loading: false, error: null };
+  return { data: store.data as T[], loading: store.loading, error: store.error };
 }

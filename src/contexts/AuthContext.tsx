@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { resetCloudCollections } from "../lib/useCloudCollection";
 
 interface AuthContextValue {
   session: Session | null;
@@ -21,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (!newSession) resetCloudCollections();
       setSession(newSession);
     });
 
