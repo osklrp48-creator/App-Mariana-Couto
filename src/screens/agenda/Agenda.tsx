@@ -16,6 +16,7 @@ export function Agenda() {
   const [expenseFor, setExpenseFor] = useState<Appointment | undefined>();
   const [pastOpen, setPastOpen] = useState(true);
   const [pendingOpen, setPendingOpen] = useState(true);
+  const [payOpen, setPayOpen] = useState(true);
 
   const { data: appointments, loading: la } = useAppointments();
   const { data: patients, loading: lp } = usePatients();
@@ -103,8 +104,13 @@ export function Agenda() {
   const pendingConfirmation = past
     .filter((a) => a.status === "Agendado")
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  // Atendimentos concluídos cujo pagamento ainda não foi confirmado.
+  const awaitingPayment = appointments
+    .filter((a) => a.status === "Concluído" && revenueByAppointment.get(a.id)?.status === "Pendente")
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const awaitingIds = new Set(awaitingPayment.map((a) => a.id));
   const pastResolved = past
-    .filter((a) => a.status !== "Agendado")
+    .filter((a) => a.status !== "Agendado" && !awaitingIds.has(a.id))
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   const upcoming = appointments.filter((a) => a.date >= today);
 
@@ -164,6 +170,25 @@ export function Agenda() {
           {pendingOpen && (
             <div className="stack" style={{ gap: 10, marginTop: 10 }}>
               {pendingConfirmation.map((a) => renderCard(a, true))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {awaitingPayment.length > 0 && (
+        <div className="overdue-box">
+          <div className={`collapsible-header ${payOpen ? "open" : ""}`} style={{ padding: 0 }} onClick={() => setPayOpen((v) => !v)}>
+            <div>
+              <p style={{ fontWeight: 700, color: "#7a5a00" }}>
+                {awaitingPayment.length} pagamento{awaitingPayment.length === 1 ? "" : "s"} a confirmar
+              </p>
+              <p style={{ fontSize: 12.5, color: "#7a5a00", opacity: 0.85 }}>Atendimento concluído. Falta confirmar o pagamento.</p>
+            </div>
+            <ChevronDownIcon />
+          </div>
+          {payOpen && (
+            <div className="stack" style={{ gap: 10, marginTop: 10 }}>
+              {awaitingPayment.map((a) => renderCard(a, true))}
             </div>
           )}
         </div>
