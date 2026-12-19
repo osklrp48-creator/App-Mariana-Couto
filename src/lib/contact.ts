@@ -145,3 +145,7 @@ export function uberUrl(address: string, patientName: string, coords?: { lat: nu
   const geo = coords ? `&dropoff[latitude]=${coords.lat}&dropoff[longitude]=${coords.lng}` : "";
   return base + geo + addr + name;
 }
+
+export function collectionText(patientName: string, value: string, dateBR: string): string {
+  return `Olá, ${firstName(patientName)}! Aqui é a Mariana Couto. Passando para lembrar do pagamento do atendimento de ${dateBR} (${value}). Pode ser Pix ou outra forma. Obrigada! 🌸`;
+}

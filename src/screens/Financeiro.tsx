@@ -10,7 +10,8 @@ import type { Expense, Revenue } from "../db/types";
 import { formatCurrency, formatDateISOToBR, currentMonthISO, currentYear, todayISO } from "../lib/format";
 import { matchesPeriod, type PeriodType } from "../lib/period";
 import { RevenueForm } from "./RevenueForm";
-import { ChevronDownIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "../components/icons";
+import { ChevronDownIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon, WhatsAppIcon } from "../components/icons";
+import { collectionText, whatsappUrl } from "../lib/contact";
 import { useToast } from "../contexts/ToastContext";
 
 interface PatientProfitAppointment {
@@ -183,6 +184,7 @@ export function Financeiro() {
   const [deletingRevenue, setDeletingRevenue] = useState<Revenue | undefined>();
   const [deletingExpense, setDeletingExpense] = useState<Expense | undefined>();
   const [expandedPatients, setExpandedPatients] = useState<Set<string>>(new Set());
+  const [payOpen, setPayOpen] = useState(true);
 
   const { data: revenues, loading: lr } = useRevenues();
   const { data: expenses, loading: le } = useExpenses();
@@ -228,6 +230,33 @@ export function Financeiro() {
   const recebidoAtendimentos = pagos.filter((r) => r.treatmentId).reduce((s, r) => s + r.value, 0);
   const recebidoExtras = pagos.filter((r) => !r.treatmentId && r.appointmentId).reduce((s, r) => s + r.value, 0);
   const recebidoAvulso = pagos.filter((r) => !r.treatmentId && !r.appointmentId).reduce((s, r) => s + r.value, 0);
+
+  const previsto = recebido + pendente;
+  const recebidoPct = previsto > 0 ? Math.round((recebido / previsto) * 100) : 0;
+
+  const PAY_COLORS: Record<string, string> = {
+    Pix: "#2f7a4f",
+    "Cartão de crédito": "#a65a50",
+    "Cartão de débito": "#d49a8c",
+    Dinheiro: "#e0b94a",
+    "Não informado": "#b8a6a0",
+  };
+  const byMethod = new Map<string, number>();
+  for (const r of pagos) byMethod.set(r.paymentMethod ?? "Não informado", (byMethod.get(r.paymentMethod ?? "Não informado") ?? 0) + r.value);
+  const methodRows = [...byMethod.entries()].sort((a, b) => b[1] - a[1]);
+
+  const toCollect = periodRevenues
+    .filter((r) => r.status === "Pendente" && r.patientId)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const collect = (r: Revenue) => {
+    const patient = r.patientId ? patientById.get(r.patientId) : undefined;
+    const url = patient ? whatsappUrl(patient.phone, collectionText(patient.name, formatCurrency(r.value), formatDateISOToBR(r.date))) : null;
+    if (!url) {
+      show("Paciente sem telefone válido para WhatsApp.", "error");
+      return;
+    }
+    window.open(url, "_blank", "noopener");
+  };
 
   const patientProfits = buildPatientProfits(periodRevenues, periodExpenses, patientById);
 
@@ -296,28 +325,89 @@ export function Financeiro() {
         )}
       </div>
 
-      <div className="grid-2">
-        <div className="kpi-card green">
-          <p className="label">Recebido</p>
-          <p className="value">{fmt(recebido)}</p>
+      <div className="hero-next">
+        <span className="eyebrow">Lucro do período</span>
+        <p className="time" style={{ fontSize: 40 }}>{fmt(lucro)}</p>
+        <div style={{ height: 10, borderRadius: 9, background: "rgba(255,255,255,.2)", overflow: "hidden", margin: "8px 0 6px" }}>
+          <i style={{ display: "block", height: "100%", width: `${recebidoPct}%`, background: "#7fd1a0" }} />
         </div>
-        <div className="kpi-card wine">
-          <p className="label">Despesas</p>
-          <p className="value">{fmt(totalDespesas)}</p>
+        <span className="where" style={{ display: "flex", justifyContent: "space-between" }}>
+          <span>Recebido {recebidoPct}% do previsto</span>
+          <span>Previsto {fmt(previsto)}</span>
+        </span>
+        <span className="where" style={{ marginTop: 6 }}>
+          {clientesAtendidos} cliente{clientesAtendidos === 1 ? "" : "s"} atendido{clientesAtendidos === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      <div className="row" style={{ gap: 8 }}>
+        <div className="stat-tile">
+          <p className="l">Recebido</p>
+          <p className="v" style={{ fontSize: 19, color: "var(--green)" }}>{fmt(recebido)}</p>
         </div>
-        <div className="kpi-card">
-          <p className="label">Lucro</p>
-          <p className="value">{fmt(lucro)}</p>
+        <div className="stat-tile">
+          <p className="l">A receber</p>
+          <p className="v" style={{ fontSize: 19, color: "#7a5a00" }}>{fmt(pendente)}</p>
         </div>
-        <div className="kpi-card amber">
-          <p className="label">Pendente</p>
-          <p className="value">{fmt(pendente)}</p>
-        </div>
-        <div className="kpi-card" style={{ gridColumn: "1 / -1" }}>
-          <p className="label">Clientes atendidos</p>
-          <p className="value">{clientesAtendidos}</p>
+        <div className="stat-tile">
+          <p className="l">Despesas</p>
+          <p className="v" style={{ fontSize: 19 }}>{fmt(totalDespesas)}</p>
         </div>
       </div>
+
+      <div className="card">
+        <div className={`collapsible-header ${payOpen ? "open" : ""}`} style={{ padding: 0 }} onClick={() => setPayOpen((v) => !v)}>
+          <p className="section-title" style={{ margin: 0 }}>Formas de pagamento</p>
+          <ChevronDownIcon />
+        </div>
+        {payOpen &&
+          (methodRows.length === 0 ? (
+            <p style={{ fontSize: 13, color: "var(--ink-faint)", marginTop: 10 }}>Nenhum pagamento recebido no período.</p>
+          ) : (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ display: "flex", height: 14, borderRadius: 9, overflow: "hidden" }}>
+                {methodRows.map(([m, v]) => (
+                  <i key={m} style={{ display: "block", width: `${(v / recebido) * 100}%`, background: PAY_COLORS[m] ?? "#b8a6a0" }} />
+                ))}
+              </div>
+              <div className="stack" style={{ gap: 0, marginTop: 6 }}>
+                {methodRows.map(([m, v]) => (
+                  <div key={m} className="row-between" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+                    <p style={{ fontSize: 13.5 }}>
+                      <span style={{ display: "inline-block", width: 9, height: 9, borderRadius: "50%", marginRight: 8, background: PAY_COLORS[m] ?? "#b8a6a0" }} />
+                      {m}
+                    </p>
+                    <p className="mono" style={{ fontWeight: 700 }}>
+                      {Math.round((v / recebido) * 100)}% · {fmt(v)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+      </div>
+
+      {toCollect.length > 0 && (
+        <div>
+          <p className="section-title">A receber · {toCollect.length}</p>
+          <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+            {toCollect.map((r) => (
+              <div key={r.id} className={`day-row ${r.date < todayISO() ? "late" : ""}`}>
+                <div>
+                  <p className="n">{r.patientId ? patientById.get(r.patientId)?.name : r.description}</p>
+                  <p className="s">{formatDateISOToBR(r.date)}</p>
+                </div>
+                <div className="st" style={{ flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+                  <span style={{ fontSize: 14 }}>{fmt(r.value)}</span>
+                  <button className="act-btn wa" style={{ minHeight: 30, padding: "0 10px", borderRadius: 9, flexDirection: "row", gap: 5, fontSize: 11.5 }} onClick={() => collect(r)}>
+                    <WhatsAppIcon width={13} height={13} /> Cobrar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <p className="section-title" style={{ margin: 0 }}>
