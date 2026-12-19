@@ -64,7 +64,7 @@ export function Dashboard() {
 
   const handleComplete = async (a: Appointment) => {
     if (!(await canCompleteAppointment(a.id))) {
-      show(CANNOT_COMPLETE_REASON, "error");
+      show(`${CANNOT_COMPLETE_REASON} Abra a Agenda para lançar.`, "error");
       return;
     }
     setCompleteFor(a);

@@ -66,6 +66,8 @@ export function AppointmentCard({
     const ok = await canCompleteAppointment(appointment.id);
     if (!ok) {
       show(CANNOT_COMPLETE_REASON, "error");
+      // Já abre a tela de despesas para lançar o deslocamento agora.
+      onExpense();
       return;
     }
     setShowCompleteSheet(true);
