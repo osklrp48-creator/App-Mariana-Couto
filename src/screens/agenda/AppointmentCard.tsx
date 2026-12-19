@@ -12,6 +12,7 @@ import { CompleteAppointmentSheet } from "./CompleteAppointmentSheet";
 import { ExtraListSheet } from "./ExtraListSheet";
 import { ContactRow } from "../../components/ContactRow";
 import { AtestadoSheet } from "../patients/AtestadoSheet";
+import { ReciboSheet } from "./ReciboSheet";
 import { useMoneyVisibility } from "../../lib/moneyVisibility";
 
 const STATUS_PILL: Record<string, string> = {
@@ -30,6 +31,8 @@ interface AppointmentCardProps {
   showDate?: boolean;
   /** Todos os atendimentos da paciente (para o atestado). */
   patientAppointments?: Appointment[];
+  /** Soma de tudo que foi lançado como receita neste atendimento (procedimento + extras). */
+  totalReceived?: number;
   onEdit: () => void;
   onExpense: () => void;
 }
@@ -43,12 +46,15 @@ export function AppointmentCard({
   extraCount,
   showDate,
   patientAppointments,
+  totalReceived,
   onEdit,
   onExpense,
 }: AppointmentCardProps) {
   const { show } = useToast();
   const { fmt } = useMoneyVisibility();
   const [showAtestado, setShowAtestado] = useState(false);
+  const [showRecibo, setShowRecibo] = useState(false);
+  const overdue = appointment.status === "Agendado" && appointment.date < todayISO();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [showPaymentSheet, setShowPaymentSheet] = useState(false);
@@ -90,14 +96,14 @@ export function AppointmentCard({
   };
 
   return (
-    <div className="card">
+    <div className={`card ${overdue ? "card-overdue" : ""}`}>
       <div className="row-between" style={{ alignItems: "flex-start" }}>
         <div>
           <div className="row" style={{ gap: 8 }}>
             <span className="mono" style={{ fontWeight: 700, color: "var(--wine)", fontSize: 13.5 }}>
               {appointment.time}
             </span>
-            <span className={`pill ${STATUS_PILL[appointment.status]}`}>{appointment.status}</span>
+            <span className={`pill ${overdue ? "pill-amber" : STATUS_PILL[appointment.status]}`}>{overdue ? "Falta concluir" : appointment.status}</span>
           </div>
           <p style={{ fontWeight: 600, fontSize: 15.5, marginTop: 5 }}>{patient?.name ?? "Paciente removido"}</p>
           <p style={{ fontSize: 12.5, color: "var(--ink-faint)" }}>
@@ -143,6 +149,12 @@ export function AppointmentCard({
           {appointment.status === "Concluído" && patient && (
             <button className="btn btn-sm btn-outline" onClick={() => setShowAtestado(true)}>
               <FileTextIcon width={14} height={14} /> Atestado
+            </button>
+          )}
+
+          {appointment.status === "Concluído" && patient && revenue?.status === "Pago" && (
+            <button className="btn btn-sm btn-outline" onClick={() => setShowRecibo(true)}>
+              <FileTextIcon width={14} height={14} /> Recibo
             </button>
           )}
 
@@ -208,6 +220,16 @@ export function AppointmentCard({
           appointments={(patientAppointments ?? [appointment]).slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))}
           preselectId={appointment.id}
           onClose={() => setShowAtestado(false)}
+        />
+      )}
+      {showRecibo && patient && revenue && (
+        <ReciboSheet
+          patientName={patient.name}
+          serviceDateISO={appointment.date}
+          defaultValue={totalReceived ?? revenue.value}
+          paymentMethod={revenue.paymentMethod}
+          reference={treatment?.name ?? ""}
+          onClose={() => setShowRecibo(false)}
         />
       )}
       {showExtraSheet && <ExtraListSheet appointment={appointment} onClose={() => setShowExtraSheet(false)} />}

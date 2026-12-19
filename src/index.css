@@ -796,3 +796,5 @@ button {
 .fab-plus svg { width: 26px; height: 26px; }
 .stat-tile { overflow: hidden; }
 .stat-tile .v { white-space: nowrap; }
+.overdue-box { background: #fff4cc; border: 1.5px solid #ecd27a; border-radius: 18px; padding: 14px; }
+.card-overdue { border: 1.5px solid #ecd27a; background: #fffbe8; }

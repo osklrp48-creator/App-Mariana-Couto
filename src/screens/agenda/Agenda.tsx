@@ -54,6 +54,7 @@ export function Agenda() {
       expenseCount={expenseCountByAppointment.get(a.id) ?? 0}
       extraCount={extraCountByAppointment.get(a.id) ?? 0}
       showDate={showDate}
+      totalReceived={revenues.filter((r) => r.appointmentId === a.id && r.status === "Pago").reduce((sum, r) => sum + r.value, 0) || undefined}
       patientAppointments={appointments.filter((x) => x.patientId === a.patientId)}
       onEdit={() => setEditing(a)}
       onExpense={() => setExpenseFor(a)}
@@ -149,6 +150,25 @@ export function Agenda() {
         </table>
       </div>
 
+      {pendingConfirmation.length > 0 && (
+        <div className="overdue-box">
+          <div className={`collapsible-header ${pendingOpen ? "open" : ""}`} style={{ padding: 0 }} onClick={() => setPendingOpen((v) => !v)}>
+            <div>
+              <p style={{ fontWeight: 700, color: "#7a5a00" }}>
+                {pendingConfirmation.length} atendimento{pendingConfirmation.length === 1 ? "" : "s"} sem concluir
+              </p>
+              <p style={{ fontSize: 12.5, color: "#7a5a00", opacity: 0.85 }}>Já passaram da data. Conclua ou cancele.</p>
+            </div>
+            <ChevronDownIcon />
+          </div>
+          {pendingOpen && (
+            <div className="stack" style={{ gap: 10, marginTop: 10 }}>
+              {pendingConfirmation.map((a) => renderCard(a, true))}
+            </div>
+          )}
+        </div>
+      )}
+
       {orderedDates.length === 0 && past.length === 0 && (
         <div className="empty">
           <CalendarIcon />
@@ -171,25 +191,6 @@ export function Agenda() {
           </div>
         );
       })}
-
-      {pendingConfirmation.length > 0 && (
-        <div>
-          <div
-            className={`collapsible-header ${pendingOpen ? "open" : ""}`}
-            onClick={() => setPendingOpen((v) => !v)}
-          >
-            <span className="section-title" style={{ margin: 0, color: "var(--red)" }}>
-              Pendente de confirmação ({pendingConfirmation.length})
-            </span>
-            <ChevronDownIcon />
-          </div>
-          {pendingOpen && (
-            <div className="stack" style={{ gap: 10, marginTop: 8 }}>
-              {pendingConfirmation.map((a) => renderCard(a, true))}
-            </div>
-          )}
-        </div>
-      )}
 
       {pastResolved.length > 0 && (
         <div>
