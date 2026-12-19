@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import logoUrl from "../assets/atestado-logo.png?inline";
+import logoUrl from "../assets/logo-mariana.png?inline";
 import assinaturaUrl from "../assets/atestado-assinatura.png?inline";
 
 export interface AtestadoParams {
@@ -20,9 +20,9 @@ export interface AtestadoParams {
   city?: string;
 }
 
-const WINE = "#7A1F3D";
-const FOOTER = "#5C1230";
-const INK = "#1B1B1B";
+const WINE = "#A65A50"; // cobre/rosé da logo
+const FOOTER = "#4A2723"; // chocolate da logo
+const INK = "#3A1F1B";
 
 function longDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -45,8 +45,8 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
   let y = 36;
 
   // Logo
-  const logoW = 150;
-  const logoH = logoW * (370 / 700);
+  const logoW = 170;
+  const logoH = logoW * (201 / 480);
   doc.addImage(logoUrl, "PNG", (W - logoW) / 2, y, logoW, logoH);
   y += logoH + 34;
 
@@ -128,7 +128,7 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
     gap: 18,
   });
 
-  doc.setTextColor("#52625C");
+  doc.setTextColor("#8A706A");
   doc.text(`${p.city ?? "Salvador"}, ${longDate(p.dateISO)}.`, margin, y);
   y += 20;
 
