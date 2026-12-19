@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import logoUrl from "../assets/atestado-logo.png?inline";
+import logoUrl from "../assets/logo-mariana.png?inline";
 import assinaturaUrl from "../assets/atestado-assinatura.png?inline";
 
 export interface ReciboParams {
@@ -86,8 +86,8 @@ export function buildReciboPdf(p: ReciboParams): Blob {
   doc.roundedRect(18, 18, W - 36, H - 36, 8, 8, "S");
 
   // Cabeçalho: logo à esquerda, título e valor à direita
-  const logoW = 120;
-  const logoH = logoW * (370 / 700);
+  const logoW = 150;
+  const logoH = logoW * (201 / 480);
   doc.addImage(logoUrl, "PNG", m, 30, logoW, logoH);
 
   doc.setFont("helvetica", "bold");
