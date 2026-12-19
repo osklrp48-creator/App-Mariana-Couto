@@ -135,7 +135,7 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
   y += 20;
 
   // Assinatura — ancorada acima do rodapé
-  const footerH = 62;
+  const footerH = 44;
   const sigW = 250;
   const sigH = sigW * (87 / 900);
   const sigBlock = sigH + 44;
@@ -148,18 +148,25 @@ export function buildAtestadoPdf(p: AtestadoParams): Blob {
   doc.setFont("helvetica", "bold");
   doc.text("PODÓLOGA", W / 2, sigY + sigH + 35, { align: "center" });
 
-  // Rodapé
+  // Rodapé: linha fina cobre + contatos centralizados
   const fy = H - footerH - 14;
-  doc.setFillColor(FOOTER);
-  doc.rect(margin - 10, fy, W - (margin - 10) * 2, footerH, "F");
-  doc.setDrawColor("#FFFFFF");
-  doc.setLineWidth(1.2);
-  doc.line(W / 2, fy + 6, W / 2, fy + footerH - 6);
-  doc.setTextColor("#FFFFFF");
+  doc.setDrawColor("#C98F80");
+  doc.setLineWidth(1);
+  doc.line(margin, fy, W - margin, fy);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.text("WhatsApp  (71) 996005874", margin + 8, fy + footerH / 2 + 5);
-  doc.text("@marianacoutopodologa", W / 2 + 16, fy + footerH / 2 + 5);
+  doc.setFontSize(11);
+  doc.setTextColor(FOOTER);
+  const wa = "WhatsApp  (71) 99600-5874";
+  const ig = "@marianacoutopodologa";
+  const gap = 26;
+  const wWa = doc.getTextWidth(wa);
+  const wIg = doc.getTextWidth(ig);
+  const startX = (W - (wWa + gap + wIg)) / 2;
+  const ty = fy + 26;
+  doc.text(wa, startX, ty);
+  doc.setFillColor("#C98F80");
+  doc.circle(startX + wWa + gap / 2, ty - 3.5, 2, "F");
+  doc.text(ig, startX + wWa + gap, ty);
 
   return doc.output("blob");
 }

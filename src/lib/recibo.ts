@@ -162,14 +162,24 @@ export function buildReciboPdf(p: ReciboParams): Blob {
   doc.setTextColor("#8A706A");
   doc.text(`${p.city ?? "Salvador"}, ${longDate(p.dateISO)}.`, m, sigY + sigH + 14);
 
-  // Rodapé
-  doc.setFillColor(FOOTER);
-  doc.roundedRect(m - 8, footerY, W - (m - 8) * 2, footerH, 5, 5, "F");
-  doc.setTextColor("#FFFFFF");
+  // Rodapé: linha fina cobre + contatos centralizados
+  doc.setDrawColor("#C98F80");
+  doc.setLineWidth(1);
+  doc.line(m, footerY, W - m, footerY);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10.5);
-  doc.text("WhatsApp  (71) 996005874", m + 6, footerY + footerH / 2 + 3.5);
-  doc.text("@marianacoutopodologa", W - m - 6, footerY + footerH / 2 + 3.5, { align: "right" });
+  doc.setTextColor(FOOTER);
+  const wa = "WhatsApp  (71) 99600-5874";
+  const ig = "@marianacoutopodologa";
+  const gap = 24;
+  const wWa = doc.getTextWidth(wa);
+  const wIg = doc.getTextWidth(ig);
+  const startX = (W - (wWa + gap + wIg)) / 2;
+  const ty = footerY + 19;
+  doc.text(wa, startX, ty);
+  doc.setFillColor("#C98F80");
+  doc.circle(startX + wWa + gap / 2, ty - 3.5, 2, "F");
+  doc.text(ig, startX + wWa + gap, ty);
 
   return doc.output("blob");
 }
