@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { normalizeSearch } from "../../lib/search";
 import { Sheet } from "../../components/Sheet";
 import { ensureSettings, uid } from "../../db/db";
 import type { Appointment, AppointmentStatus } from "../../db/types";
@@ -22,6 +23,8 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
   const { data: revenues } = useRevenues();
 
   const [patientId, setPatientId] = useState(appointment?.patientId ?? "");
+  const [patientQuery, setPatientQuery] = useState("");
+  const [patientOpen, setPatientOpen] = useState(false);
   const [date, setDate] = useState(appointment?.date ?? defaultDate ?? todayISO());
   const [time, setTime] = useState(appointment?.time ?? "08:00");
   const [treatmentId, setTreatmentId] = useState(appointment?.treatmentId ?? "");
@@ -36,6 +39,9 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
   if (lp || lt) return null;
 
   const patients = [...patientsRaw].sort((a, b) => a.name.localeCompare(b.name));
+  const selectedPatient = patients.find((p) => p.id === patientId);
+  const q = normalizeSearch(patientQuery);
+  const filteredPatients = q ? patients.filter((p) => normalizeSearch(p.name).includes(q)) : patients;
   const treatments = [...treatmentsRaw].sort((a, b) => a.name.localeCompare(b.name));
 
   const timeOptions =
@@ -62,7 +68,11 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!patientId || !treatmentId || !date || !time) return;
+    if (!patientId) {
+      show("Escolha o paciente na lista.", "error");
+      return;
+    }
+    if (!treatmentId || !date || !time) return;
     setSaving(true);
     try {
       const now = new Date().toISOString();
@@ -112,14 +122,45 @@ export function AppointmentForm({ appointment, defaultDate, onClose }: Appointme
       <form className="stack" onSubmit={submit}>
         <div className="field">
           <label>Paciente *</label>
-          <select value={patientId} onChange={(e) => setPatientId(e.target.value)} required>
-            <option value="">Selecione...</option>
-            {patients.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <input
+            type="text"
+            inputMode="search"
+            autoComplete="off"
+            placeholder="Digite o nome do paciente"
+            value={patientOpen ? patientQuery : selectedPatient?.name ?? ""}
+            onFocus={() => {
+              setPatientQuery("");
+              setPatientOpen(true);
+            }}
+            onChange={(e) => {
+              setPatientQuery(e.target.value);
+              setPatientOpen(true);
+              if (patientId) setPatientId("");
+            }}
+            onBlur={() => setTimeout(() => setPatientOpen(false), 150)}
+          />
+          {patientOpen && (
+            <div className="patient-picker">
+              {filteredPatients.length === 0 ? (
+                <p className="hint" style={{ padding: 10 }}>Nenhum paciente encontrado.</p>
+              ) : (
+                filteredPatients.map((p) => (
+                  <button
+                    type="button"
+                    key={p.id}
+                    className={`patient-picker-item ${p.id === patientId ? "selected" : ""}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setPatientId(p.id);
+                      setPatientOpen(false);
+                    }}
+                  >
+                    {p.name}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
           {patients.length === 0 && <p className="hint">Cadastre um paciente primeiro.</p>}
         </div>
 

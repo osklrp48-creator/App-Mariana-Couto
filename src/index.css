@@ -798,3 +798,8 @@ button {
 .stat-tile .v { white-space: nowrap; }
 .overdue-box { background: #fff4cc; border: 1.5px solid #ecd27a; border-radius: 18px; padding: 14px; }
 .card-overdue { border: 1.5px solid #ecd27a; background: #fffbe8; }
+
+.patient-picker { margin-top: 6px; max-height: 220px; overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.patient-picker-item { display: block; width: 100%; text-align: left; padding: 11px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: var(--ink); }
+.patient-picker-item:last-child { border-bottom: 0; }
+.patient-picker-item.selected { background: var(--pine-tint); font-weight: 600; }
