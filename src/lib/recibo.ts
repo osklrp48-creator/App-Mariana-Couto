@@ -15,9 +15,9 @@ export interface ReciboParams {
   city?: string;
 }
 
-const WINE = "#7A1F3D";
-const FOOTER = "#5C1230";
-const INK = "#1B1B1B";
+const WINE = "#A65A50"; // cobre/rosé da logo
+const FOOTER = "#4A2723"; // chocolate da logo
+const INK = "#3A1F1B";
 
 const UNITS = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
 const TENS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
@@ -81,7 +81,7 @@ export function buildReciboPdf(p: ReciboParams): Blob {
   const m = 36;
 
   // Moldura fina
-  doc.setDrawColor("#E3C9D0");
+  doc.setDrawColor("#EBD3CA");
   doc.setLineWidth(1);
   doc.roundedRect(18, 18, W - 36, H - 36, 8, 8, "S");
 
@@ -124,7 +124,7 @@ export function buildReciboPdf(p: ReciboParams): Blob {
   rows.forEach(([label, value]) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.setTextColor("#8A6F77");
+    doc.setTextColor("#9A7A70");
     doc.text(label, m, y);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(12);
@@ -132,14 +132,14 @@ export function buildReciboPdf(p: ReciboParams): Blob {
     const lines = doc.splitTextToSize(value, W - m * 2 - labelW) as string[];
     doc.text(lines, m + labelW, y);
     y += Math.max(1, lines.length) * 15 + 7;
-    doc.setDrawColor("#EFDDE2");
+    doc.setDrawColor("#F1E0D9");
     doc.setLineWidth(0.6);
     doc.line(m, y - 12, W - m, y - 12);
   });
 
   doc.setFont("helvetica", "italic");
   doc.setFontSize(9.5);
-  doc.setTextColor("#6B6B6B");
+  doc.setTextColor("#8A706A");
   doc.text("Por ser verdade, firmo o presente recibo, dando plena e total quitação.", m, y + 4);
 
   // Assinatura + data
@@ -159,7 +159,7 @@ export function buildReciboPdf(p: ReciboParams): Blob {
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.setTextColor("#52625C");
+  doc.setTextColor("#8A706A");
   doc.text(`${p.city ?? "Salvador"}, ${longDate(p.dateISO)}.`, m, sigY + sigH + 14);
 
   // Rodapé
