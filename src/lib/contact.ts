@@ -90,7 +90,24 @@ export interface RouteOption {
   copyAddress?: boolean;
 }
 
-export function buildRouteOptions(address: string, patientName: string): RouteOption[] {
+// Região de atendimento: Salvador, Lauro de Freitas e região metropolitana.
+const METRO_CITIES = [
+  "salvador", "lauro de freitas", "camacari", "simoes filho", "candeias", "dias d'avila", "dias davila",
+  "madre de deus", "sao francisco do conde", "vera cruz", "itaparica", "mata de sao joao", "pojuca", "sao sebastiao do passe",
+];
+
+/** Garante a cidade no endereço (sem ela, mapas e Uber podem escolher outro estado). */
+export function withCity(address: string): string {
+  const n = address
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+  if (METRO_CITIES.some((c) => n.includes(c))) return /\bba\b|bahia/.test(n) ? address : `${address}, BA`;
+  return `${address}, Salvador - BA`;
+}
+
+export function buildRouteOptions(rawAddress: string, patientName: string): RouteOption[] {
+  const address = withCity(rawAddress);
   const q = encodeURIComponent(address);
   return [
     {
@@ -117,14 +134,15 @@ export function buildRouteOptions(address: string, patientName: string): RouteOp
  * (complemento como "Torre 01, Ap 1304" costuma atrapalhar). Falha em silêncio.
  */
 export async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+  const full = withCity(address);
   const parts = address.split(",").map((x) => x.trim()).filter(Boolean);
-  const attempts = [...new Set([address, parts.slice(0, 3).join(", "), parts.slice(0, 2).join(", ")])].filter(Boolean);
+  const attempts = [...new Set([full, withCity(parts.slice(0, 3).join(", ")), withCity(parts.slice(0, 2).join(", "))])].filter(Boolean);
   for (const q of attempts) {
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 4000);
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`,
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&viewbox=-38.85,-12.45,-38.05,-13.20&bounded=1&q=${encodeURIComponent(q)}`,
         { signal: ctrl.signal, headers: { "Accept-Language": "pt-BR" } },
       );
       clearTimeout(timer);
@@ -139,6 +157,7 @@ export async function geocodeAddress(address: string): Promise<{ lat: number; ln
 }
 
 export function uberUrl(address: string, patientName: string, coords?: { lat: number; lng: number } | null): string {
+  address = withCity(address);
   const base = "https://m.uber.com/ul/?action=setPickup&pickup=my_location";
   const name = `&dropoff[nickname]=${encodeURIComponent(patientName)}`;
   const addr = `&dropoff[formatted_address]=${encodeURIComponent(address)}`;
