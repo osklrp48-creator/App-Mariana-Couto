@@ -33,6 +33,13 @@ export function relativeDayLabel(dateISO: string): string {
   return `${weekdayLabel(dateISO).toLowerCase()}, ${d}/${m}`;
 }
 
+/** "hoje", "amanhã", "na quinta-feira, 24/12" ou "no sábado, 26/12" (com a preposição certa). */
+export function dayPhrase(dateISO: string): string {
+  const label = relativeDayLabel(dateISO);
+  if (label === "hoje" || label === "amanhã") return label;
+  return /^(sábado|sabado|domingo)/.test(label) ? `no ${label}` : `na ${label}`;
+}
+
 export interface WhatsAppTemplate {
   id: string;
   title: string;
@@ -43,7 +50,7 @@ export interface WhatsAppTemplate {
 
 export function buildWhatsAppTemplates(patient: Patient, a: Appointment): WhatsAppTemplate[] {
   const nome = firstName(patient.name);
-  const dia = relativeDayLabel(a.date);
+  const dia = dayPhrase(a.date);
   const hoje = a.date === todayISO();
   return [
     {
@@ -58,7 +65,7 @@ export function buildWhatsAppTemplates(patient: Patient, a: Appointment): WhatsA
       title: "Lembrete do dia",
       icon: "bell",
       suggested: hoje,
-      text: `Bom dia, ${nome}! ${hoje ? "Hoje" : `Em ${dia}`} às ${a.time} estarei aí para o seu atendimento de podologia. Qualquer imprevisto, é só me avisar.`,
+      text: `Bom dia, ${nome}! ${dia.charAt(0).toUpperCase() + dia.slice(1)} às ${a.time} estarei aí para o seu atendimento de podologia. Qualquer imprevisto, é só me avisar.`,
     },
     {
       id: "caminho",
