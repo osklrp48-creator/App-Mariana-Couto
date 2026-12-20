@@ -1,5 +1,6 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import { db } from "../db/db";
 import { supabase } from "./supabaseClient";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -67,10 +68,36 @@ async function fetchStore(s: Store) {
   s.loading = false;
   s.loadedOnce = true;
   s.mirror?.(s.data as never[]);
+  try {
+    localStorage.setItem("mc_cache_user", s.userId);
+  } catch {
+    /* sem armazenamento: só perde o cache na próxima abertura */
+  }
   notify(s);
 }
 
+const CACHE_TABLES = ["patients", "treatments", "appointments", "expenses", "revenues"] as const;
+
+/**
+ * Abertura rápida: mostra na hora a cópia salva no aparelho (o espelho local) enquanto
+ * a versão da nuvem ainda está baixando. Só vale para o mesmo usuário da última sessão.
+ */
+async function hydrateFromCache(s: Store) {
+  try {
+    if (localStorage.getItem("mc_cache_user") !== s.userId) return;
+    if (!(CACHE_TABLES as readonly string[]).includes(s.table)) return;
+    const rows = await (db as unknown as Record<string, { toArray(): Promise<unknown[]> }>)[s.table].toArray();
+    if (stores.get(`${s.table}:${s.userId}`) !== s || s.loadedOnce) return;
+    s.data = rows;
+    s.loading = false;
+    notify(s);
+  } catch {
+    /* sem cache local: espera a nuvem */
+  }
+}
+
 function startStore(s: Store) {
+  void hydrateFromCache(s);
   void fetchStore(s);
 
   // Rede de segurança: o Realtime pode perder eventos com o app em segundo plano.
