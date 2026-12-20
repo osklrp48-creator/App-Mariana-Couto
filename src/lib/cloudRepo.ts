@@ -1,6 +1,7 @@
 import { db, uid } from "../db/db";
 import { supabase } from "./supabaseClient";
 import type { Appointment, Expense, Patient, Revenue, Treatment } from "../db/types";
+import { refreshCollection } from "./useCloudCollection";
 
 // Each entity has: a Postgres row shape (snake_case, as stored in Supabase),
 // a mapper row->entity (camelCase, as used across the app) and entity->row
@@ -163,7 +164,7 @@ function assertNoError<T>(result: { data: T; error: { message: string } | null }
   return result.data;
 }
 
-export const cloudRepo = {
+const rawRepo = {
   patients: {
     table: "patients" as const,
     mapRow: patientFromRow,
@@ -388,3 +389,31 @@ export async function seedDefaultTreatments(): Promise<void> {
     await cloudRepo.treatments.add(t);
   }
 }
+
+// Depois de qualquer gravação, recarrega a tabela afetada: a tela atualiza na hora,
+// mesmo que o Realtime atrase ou perca o evento.
+const WRITES = ["add", "update", "remove", "removeByAppointment"];
+const ALSO_REFRESH: Record<string, string[]> = { appointments: ["expenses", "revenues"] };
+
+function withRefresh<R extends { table: string }>(repo: R): R {
+  const out = { ...repo } as Record<string, unknown>;
+  for (const name of WRITES) {
+    const fn = (repo as Record<string, unknown>)[name];
+    if (typeof fn !== "function") continue;
+    out[name] = async (...args: unknown[]) => {
+      const result = await (fn as (...a: unknown[]) => Promise<unknown>).apply(repo, args);
+      const tables = [repo.table, ...(name === "remove" ? ALSO_REFRESH[repo.table] ?? [] : [])];
+      void Promise.all(tables.map((t) => refreshCollection(t)));
+      return result;
+    };
+  }
+  return out as R;
+}
+
+export const cloudRepo = {
+  patients: withRefresh(rawRepo.patients),
+  treatments: withRefresh(rawRepo.treatments),
+  appointments: withRefresh(rawRepo.appointments),
+  expenses: withRefresh(rawRepo.expenses),
+  revenues: withRefresh(rawRepo.revenues),
+};

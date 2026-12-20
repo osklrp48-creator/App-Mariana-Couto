@@ -120,6 +120,11 @@ function getStore(table: string, userId: string, mapRow: Store["mapRow"], mirror
   return s;
 }
 
+/** Baixa de novo a tabela (usado após gravações, sem depender só do Realtime). */
+export async function refreshCollection(table: string) {
+  await Promise.all([...stores.values()].filter((s) => s.table === table).map((s) => fetchStore(s)));
+}
+
 /** Chamado ao sair da conta: encerra os canais e apaga os dados da memória. */
 export function resetCloudCollections() {
   for (const s of [...stores.values()]) {
