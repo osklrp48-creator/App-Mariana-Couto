@@ -40,6 +40,14 @@ export function dayPhrase(dateISO: string): string {
   return /^(sábado|sabado|domingo)/.test(label) ? `no ${label}` : `na ${label}`;
 }
 
+/** Saudação conforme a hora de agora: Bom dia (até 11h59), Boa tarde (até 17h59), Boa noite. */
+export function greeting(now: Date = new Date()): string {
+  const h = now.getHours();
+  if (h >= 5 && h < 12) return "Bom dia";
+  if (h >= 12 && h < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
 export interface WhatsAppTemplate {
   id: string;
   title: string;
@@ -65,7 +73,7 @@ export function buildWhatsAppTemplates(patient: Patient, a: Appointment): WhatsA
       title: "Lembrete do dia",
       icon: "bell",
       suggested: hoje,
-      text: `Bom dia, ${nome}! ${dia.charAt(0).toUpperCase() + dia.slice(1)} às ${a.time} estarei aí para o seu atendimento de podologia. Qualquer imprevisto, é só me avisar.`,
+      text: `${greeting()}, ${nome}! ${dia.charAt(0).toUpperCase() + dia.slice(1)} às ${a.time} estarei aí para o seu atendimento de podologia. Qualquer imprevisto, é só me avisar.`,
     },
     {
       id: "caminho",
