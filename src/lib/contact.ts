@@ -165,7 +165,7 @@ const inMetro = (lat: number, lng: number) =>
 async function getJson<T>(url: string): Promise<T | null> {
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const timer = setTimeout(() => ctrl.abort(), 2500);
     const res = await fetch(url, { signal: ctrl.signal, headers: { "Accept-Language": "pt-BR" } });
     clearTimeout(timer);
     return res.ok ? ((await res.json()) as T) : null;
@@ -188,25 +188,40 @@ export async function geocodeAddress(address: string): Promise<{ lat: number; ln
   ].filter((x) => x && x !== withCity(""));
   const box = `${METRO_BOX.minLon},${METRO_BOX.maxLat},${METRO_BOX.maxLon},${METRO_BOX.minLat}`;
 
-  // 1) Nominatim (OpenStreetMap), só dentro da região metropolitana.
-  for (const q of attempts) {
-    const data = await getJson<{ lat: string; lon: string }[]>(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&viewbox=${box}&bounded=1&q=${encodeURIComponent(q)}`,
-    );
-    const r = data?.[0];
-    if (r && inMetro(parseFloat(r.lat), parseFloat(r.lon))) return { lat: parseFloat(r.lat), lng: parseFloat(r.lon) };
-  }
-  // 2) Photon (outro serviço), caso o primeiro não ache.
-  for (const q of attempts) {
-    const data = await getJson<{ features?: { geometry: { coordinates: [number, number] } }[] }>(
-      `https://photon.komoot.io/api/?limit=3&lat=-12.97&lon=-38.5&bbox=${METRO_BOX.minLon},${METRO_BOX.minLat},${METRO_BOX.maxLon},${METRO_BOX.maxLat}&q=${encodeURIComponent(q)}`,
-    );
-    for (const f of data?.features ?? []) {
-      const [lng, lat] = f.geometry.coordinates;
-      if (inMetro(lat, lng)) return { lat, lng };
+  type Coords = { lat: number; lng: number } | null;
+  const nominatim = async (): Promise<Coords> => {
+    for (const q of attempts) {
+      const data = await getJson<{ lat: string; lon: string }[]>(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&viewbox=${box}&bounded=1&q=${encodeURIComponent(q)}`,
+      );
+      const r = data?.[0];
+      if (r && inMetro(parseFloat(r.lat), parseFloat(r.lon))) return { lat: parseFloat(r.lat), lng: parseFloat(r.lon) };
     }
-  }
-  return null;
+    return null;
+  };
+  const photon = async (): Promise<Coords> => {
+    for (const q of attempts) {
+      const data = await getJson<{ features?: { geometry: { coordinates: [number, number] } }[] }>(
+        `https://photon.komoot.io/api/?limit=3&lat=-12.97&lon=-38.5&bbox=${METRO_BOX.minLon},${METRO_BOX.minLat},${METRO_BOX.maxLon},${METRO_BOX.maxLat}&q=${encodeURIComponent(q)}`,
+      );
+      for (const f of data?.features ?? []) {
+        const [lng, lat] = f.geometry.coordinates;
+        if (inMetro(lat, lng)) return { lat, lng };
+      }
+    }
+    return null;
+  };
+  // Os dois serviços rodam ao mesmo tempo; vale o primeiro que achar. Teto de 4,5 s no total.
+  return new Promise<Coords>((resolve) => {
+    let pending = 2;
+    const done = (c: Coords) => {
+      if (c) resolve(c);
+      else if (--pending === 0) resolve(null);
+    };
+    nominatim().then(done, () => done(null));
+    photon().then(done, () => done(null));
+    setTimeout(() => resolve(null), 4500);
+  });
 }
 
 export function uberUrl(address: string, patientName: string, coords?: { lat: number; lng: number } | null): string {
