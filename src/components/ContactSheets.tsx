@@ -1,6 +1,6 @@
 import { Sheet } from "./Sheet";
 import type { Appointment, Patient } from "../db/types";
-import { buildRouteOptions, buildWhatsAppTemplates, geocodeAddress, uberUrl, whatsappUrl } from "../lib/contact";
+import { buildRouteOptions, buildWhatsAppTemplates, geocodeAddress, uberAppUrl, uberUrl, whatsappUrl } from "../lib/contact";
 import { useState } from "react";
 import { useToast } from "../contexts/ToastContext";
 import { BellIcon, CalendarIcon, CarIcon, CheckIcon, RouteIcon, WhatsAppIcon } from "./icons";
@@ -81,8 +81,17 @@ export function RouteSheet({ patient, onClose }: { patient: Patient; onClose: ()
       setBusy(true);
       const coords = await geocodeAddress(patient.address);
       url = uberUrl(patient.address, patient.name, coords);
-      await copy(coords ? "Endereço copiado também, por garantia." : "Endereço copiado. Se não vier no Uber, cole em Para onde?");
+      await copy(coords ? "Endereço copiado também, por garantia." : "Não achei no mapa. Endereço copiado: cole em Para onde?");
       setBusy(false);
+      if (coords) {
+        // Tenta abrir direto no app; se o app não abrir, cai no link da web.
+        onClose();
+        window.location.href = uberAppUrl(patient.address, patient.name, coords);
+        setTimeout(() => {
+          if (document.visibilityState === "visible") window.location.href = url;
+        }, 1500);
+        return;
+      }
     } else if (o.copyAddress) {
       // O 99 não tem link público para abrir o app com destino. Copia e avisa.
       await copy("Endereço copiado. Abra o 99 e cole em Para onde?");

@@ -182,6 +182,7 @@ export async function geocodeAddress(address: string): Promise<{ lat: number; ln
       withCity(clean),
       withCity(parts.slice(0, 3).join(", ")),
       withCity(parts.slice(0, 2).join(", ")),
+      withCity((parts[0] ?? "").replace(/\s+\d{1,4}$/, "")), // sem o número do apto/casa no fim
       withCity(parts[0] ?? ""), // só a rua: aproxima o destino se o número não existir no mapa
     ]),
   ].filter((x) => x && x !== withCity(""));
@@ -215,6 +216,16 @@ export function uberUrl(address: string, patientName: string, coords?: { lat: nu
   const addr = `&dropoff[formatted_address]=${encodeURIComponent(address)}`;
   const geo = coords ? `&dropoff[latitude]=${coords.lat}&dropoff[longitude]=${coords.lng}` : "";
   return base + geo + addr + name;
+}
+
+/** Link direto do app do Uber (esquema uber://), usado quando já temos as coordenadas. */
+export function uberAppUrl(address: string, patientName: string, coords: { lat: number; lng: number }): string {
+  return (
+    "uber://?action=setPickup&pickup=my_location" +
+    `&dropoff[latitude]=${coords.lat}&dropoff[longitude]=${coords.lng}` +
+    `&dropoff[nickname]=${encodeURIComponent(patientName)}` +
+    `&dropoff[formatted_address]=${encodeURIComponent(withCity(address))}`
+  );
 }
 
 export function collectionText(patientName: string, value: string, dateBR: string): string {
