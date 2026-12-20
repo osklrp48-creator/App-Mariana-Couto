@@ -111,8 +111,18 @@ const METRO_CITIES = [
   "madre de deus", "sao francisco do conde", "vera cruz", "itaparica", "mata de sao joao", "pojuca", "sao sebastiao do passe",
 ];
 
+/** "Estrada de campinas Número 368" -> "Estrada de campinas, 368" (geocodificadores não entendem "Número"). */
+export function cleanAddress(address: string): string {
+  return address
+    .replace(/\s+/g, " ")
+    .replace(/[,\s]*\b(?:n[úu]mero|n[ºo°]\.?|num\.?|n\.)\s*(?=\d)/gi, ", ")
+    .replace(/^[,\s]+/, "")
+    .trim();
+}
+
 /** Garante a cidade no endereço (sem ela, mapas e Uber podem escolher outro estado). */
-export function withCity(address: string): string {
+export function withCity(raw: string): string {
+  const address = cleanAddress(raw);
   const n = address
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -165,10 +175,16 @@ async function getJson<T>(url: string): Promise<T | null> {
 }
 
 export async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
-  const parts = address.split(",").map((x) => x.trim()).filter(Boolean);
+  const clean = cleanAddress(address);
+  const parts = clean.split(",").map((x) => x.trim()).filter(Boolean);
   const attempts = [
-    ...new Set([withCity(address), withCity(parts.slice(0, 3).join(", ")), withCity(parts.slice(0, 2).join(", "))]),
-  ].filter(Boolean);
+    ...new Set([
+      withCity(clean),
+      withCity(parts.slice(0, 3).join(", ")),
+      withCity(parts.slice(0, 2).join(", ")),
+      withCity(parts[0] ?? ""), // só a rua: aproxima o destino se o número não existir no mapa
+    ]),
+  ].filter((x) => x && x !== withCity(""));
   const box = `${METRO_BOX.minLon},${METRO_BOX.maxLat},${METRO_BOX.maxLon},${METRO_BOX.minLat}`;
 
   // 1) Nominatim (OpenStreetMap), só dentro da região metropolitana.
