@@ -26,6 +26,17 @@ export async function ensurePushSubscription(): Promise<boolean> {
 
     const registration = await navigator.serviceWorker.ready;
     let sub = await registration.pushManager.getSubscription();
+    // Se a chave VAPID foi trocada no servidor, a inscrição antiga deixa de funcionar
+    // (o aviso é recusado em silêncio). Nesse caso, descarta e cria uma nova.
+    if (sub) {
+      const wanted = urlBase64ToUint8Array(VAPID_PUBLIC_KEY!);
+      const have = sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+      const same = have && have.length === wanted.length && have.every((b, i) => b === wanted[i]);
+      if (!same) {
+        await sub.unsubscribe();
+        sub = null;
+      }
+    }
     if (!sub) {
       sub = await registration.pushManager.subscribe({
         userVisibleOnly: true,
